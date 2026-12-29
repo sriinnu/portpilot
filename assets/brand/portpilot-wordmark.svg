@@ -1,7 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="150" viewBox="0 0 600 150" role="img" aria-labelledby="title">
-  <title id="title">P/ PortPilot</title>
-  <rect width="600" height="150" rx="24" fill="#141719"/>
-  <g fill="none" stroke="#e5ae82" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="translate(30 35) scale(3.2)"><path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0V8Zm6 10v3"/></g>
-  <text x="148" y="100" fill="#e5ae82" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="72" font-weight="700" letter-spacing="-6">P/</text>
-  <text x="255" y="96" fill="#edf0e9" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="52" font-weight="600" letter-spacing="-2">PortPilot</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="128" viewBox="0 0 440 128">
+  <title>PortPilot</title>
+<defs>
+  <linearGradient id="copper" x1="20%" y1="0%" x2="75%" y2="100%">
+    <stop stop-color="#ffe1ad"/><stop offset="0.5" stop-color="#ffab70"/><stop offset="1" stop-color="#ed7647"/>
+  </linearGradient>
+  <linearGradient id="tile" x1="25%" y1="0%" x2="70%" y2="100%">
+    <stop stop-color="#263d49"/><stop offset="0.52" stop-color="#14232f"/><stop offset="1" stop-color="#09121f"/>
+  </linearGradient>
+</defs>
+<rect width="440" height="128" rx="24" fill="url(#tile)"/>
+<g transform="translate(24 18) scale(0.92)"><path d="M50 5 C61 11 76 16 89 18 V43 C89 66 73 84 50 95 C27 84 11 66 11 43 V18 C24 16 39 11 50 5 Z" fill="none" stroke="url(#copper)" stroke-linejoin="round" stroke-width="6.5"/>
+<g fill="#ffab70">
+  <path d="M17 46 H31 V53 H18 Z M19 56 H26 V63 H22 Z M29 56 H42 V63 H29 Z M25 66 H40 V73 H31 Z"/>
+  <path d="M83 46 H69 V53 H82 Z M81 56 H74 V63 H78 Z M71 56 H58 V63 H71 Z M75 66 H60 V73 H69 Z"/>
+</g>
+<path d="M29 32 V38 L50 51 L71 38 V32 M50 29 V72" fill="none" stroke="#62ebdc" stroke-linejoin="round" stroke-width="5.0"/>
+<g fill="#a2fff0"><circle cx="29" cy="32" r="6"/><circle cx="50" cy="29" r="6"/><circle cx="71" cy="32" r="6"/><circle cx="50" cy="72" r="6"/></g></g>
+<text x="137" y="85" fill="#f3f6f9" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
+  font-size="61" font-weight="650" letter-spacing="-2">PortPilot</text>
 </svg>

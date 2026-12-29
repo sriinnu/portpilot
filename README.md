@@ -1,4 +1,4 @@
-<p align="left"><img src="assets/brand/portpilot-wordmark.svg" width="480" alt="P/ PortPilot"></p>
+<p align="left"><img src="assets/brand/portpilot-wordmark.svg" width="380" alt="PortPilot"></p>
 
 # PortPilot
 
@@ -32,7 +32,8 @@ one local proxy, select that listener in **Network** instead.
 sockets require a [separately provisioned build](docs/NETWORK_CONTROLS.md#developer-id-test-build)
 and macOS approval. The standard app build omits the extension. Hostname
 rules depend on the name macOS supplies. The filter cannot read encrypted
-HTTPS payloads. The alert list only flags observations.
+HTTPS payloads. The alert list only flags observations. To verify a filter
+on an isolated Mac, follow the [loopback checks](docs/NETWORK_CONTROLS.md#operator-assisted-loopback-checks).
 
 ## Seven interfaces. One local utility.
 
@@ -63,11 +64,12 @@ Shell accepts `help`, `ports` / `ls`, `find <text>`, `inspect <port>`, `refresh`
 shell. Process signals, proxies, and cron execution stay in their existing
 deliberate controls. An ambiguous port requires selecting the exact process.
 
-**P/** is the wordmark; the plug is the app and menu-bar mark. Vector sources
-live in [assets/brand](assets/brand), with a reproducible local icon generator:
-`swift scripts/generate_brand.swift`. The
+The [app icon](assets/brand/portpilot-app-icon.png) shows three network ports
+feeding a single path through a firewall. The menu bar uses a simplified
+shield. Run `swift scripts/generate_brand.swift` on macOS to regenerate the
+icons and [README artwork](assets/brand). The
 [interactive design studies](docs/design/2026-10-ui-directions/index.html)
-remain synthetic references; they do not monitor or control the OS.
+use sample data and never control the OS.
 
 ## Direct controls and packet summaries
 

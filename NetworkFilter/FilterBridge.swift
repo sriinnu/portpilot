@@ -25,8 +25,8 @@ struct SiteFilterRequest: Codable {
 }
 
 enum FilterIdentity {
-    static let provider = "com.portpilot.app.filter"
-    static let host = "com.portpilot.app"
+    static let host = "com.sriinnu.portpilot.network"
+    static let provider = host + ".filter"
     static let team: String? = {
         var code: SecCode?
         var executable: SecStaticCode?
@@ -39,7 +39,7 @@ enum FilterIdentity {
         return team
     }()
 
-    static var service: String? { team.map { "\($0).com.portpilot.app.filter.control" } }
+    static var service: String? { team.map { "\($0).\(provider).control" } }
 
     static func require(_ bundle: String, on connection: NSXPCConnection) -> Bool {
         guard let team else { return false }

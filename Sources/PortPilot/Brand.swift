@@ -39,19 +39,10 @@ enum PortPilotTypography {
     }
 }
 
-/// The same 24-unit plug path used in the approved design studies and SVG assets.
-struct PortPilotPlug: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: 8, y: 3)); p.addLine(to: CGPoint(x: 8, y: 8))
-        p.move(to: CGPoint(x: 16, y: 3)); p.addLine(to: CGPoint(x: 16, y: 8))
-        p.move(to: CGPoint(x: 6, y: 8)); p.addLine(to: CGPoint(x: 18, y: 8))
-        p.addLine(to: CGPoint(x: 18, y: 12))
-        p.addCurve(to: CGPoint(x: 6, y: 12), control1: CGPoint(x: 18, y: 20), control2: CGPoint(x: 6, y: 20))
-        p.addLine(to: CGPoint(x: 6, y: 8))
-        p.move(to: CGPoint(x: 12, y: 18)); p.addLine(to: CGPoint(x: 12, y: 21))
-        return p.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 24))
-            .applying(CGAffineTransform(translationX: rect.minX, y: rect.minY))
+/// The menu and in-app glyph use the same scalable asset at every display scale.
+struct PortPilotMark: View {
+    var body: some View {
+        Image("MenuBarIcon").renderingMode(.template).resizable().scaledToFit()
     }
 }
 
@@ -59,7 +50,7 @@ struct PortPilotIdentity: View {
     var compact = false
     var body: some View {
         HStack(spacing: 9) {
-            Text("P/").font(PortPilotTypography.font(direction: AppSettings.shared.visualTheme, size: compact ? 20 : 25, weight: .bold, design: .monospaced)).tracking(-2)
+            PortPilotMark().frame(width: compact ? 20 : 25, height: compact ? 20 : 25)
                 .foregroundStyle(Theme.paletteAccent)
             if !compact { Text("PortPilot").font(PortPilotTypography.font(direction: AppSettings.shared.visualTheme, size: 16, weight: .semibold, design: AppSettings.shared.visualTheme == .fieldwork ? .serif : nil)).tracking(-0.5) }
         }
@@ -70,14 +61,10 @@ struct PortPilotIdentity: View {
 
 enum PortPilotBrand {
     static func menuImage() -> NSImage {
-        let image = NSImage(size: NSSize(width: 20, height: 20), flipped: true) { rect in
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.setStrokeColor(NSColor.labelColor.cgColor)
-            context.setLineWidth(1.6); context.setLineCap(.round); context.setLineJoin(.round)
-            context.addPath(PortPilotPlug().path(in: rect.insetBy(dx: 1, dy: 1)).cgPath)
-            context.strokePath()
-            return true
-        }
+        let image = (NSImage(named: "MenuBarIcon")?.copy() as? NSImage)
+            ?? NSImage(systemSymbolName: "network", accessibilityDescription: "PortPilot")
+            ?? NSImage(size: NSSize(width: 20, height: 20))
+        image.size = NSSize(width: 20, height: 20)
         image.isTemplate = true
         image.accessibilityDescription = "PortPilot"
         return image

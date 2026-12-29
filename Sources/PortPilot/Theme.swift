@@ -347,7 +347,7 @@ enum Theme {
         static var tunnels: String { Theme.icon("point.3.connected.trianglepath.dotted", "point.3.connected.trianglepath.dotted") }
 
         // Navigation / tabs
-        static var appLogo: String { "powerplug" }
+        static var appLogo: String { "network" }
         static var portsTab: String { Theme.icon("network", "network") }
         static var socketsTab: String { Theme.icon("point.3.connected.trianglepath.dotted", "point.3.connected.trianglepath.dotted") }
 

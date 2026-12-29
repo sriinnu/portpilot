@@ -211,12 +211,13 @@ error. The app must remain open. No restart restores a share.
 The default Xcode project has no process filter. The separate
 [project-network.yml](../project-network.yml) configuration embeds a
 [macOS content filter](https://developer.apple.com/documentation/networkextension/filtering-network-traffic)
-in the same app. It requires the appropriate host and provider provisioning
+in `PortPilot Network.app`. It requires the appropriate host and provider provisioning
 profiles, signing team, network extension and installation entitlements, the
 shared app group, and macOS approval. See Apple's
 [deployment matrix](https://developer.apple.com/documentation/technotes/tn3134-network-extension-provider-deployment).
-This configuration has build and policy-test coverage. Activation, signed XPC
-and OS flow delivery still require a provisioned test Mac.
+The [signed build check](#developer-id-test-build) verifies both bundles.
+Activation, a live XPC connection to the provider and OS flow delivery
+require the [operator-assisted checks](#operator-assisted-loopback-checks).
 
 In that build, **Network → Process policies → Enable filter** requests
 activation. If the filter is already enabled, use **Connect**. Choose a PID
@@ -284,15 +285,19 @@ not ship this variant.
 
 ### Developer ID test build
 
+The test bundle is named `PortPilot Network.app` and uses separate bundle
+identifiers. The standard `PortPilot.app` keeps `com.portpilot.app`. The two
+builds can still access shared user files, so use an isolated test account.
+
 Install two macOS Developer ID provisioning profiles in Xcode. Both must
 cover the same valid Developer ID Application certificate, the
 `content-filter-provider-systemextension` entitlement and the shared
-`<TeamID>.com.portpilot.app.filter` app group.
+`<TeamID>.com.sriinnu.portpilot.network.filter` app group.
 
 | Target | Explicit application ID | Additional entitlement |
 | --- | --- | --- |
-| Host | `com.portpilot.app` | `com.apple.developer.system-extension.install` |
-| Provider | `com.portpilot.app.filter` | None |
+| Host | `com.sriinnu.portpilot.network` | `com.apple.developer.system-extension.install` |
+| Provider | `com.sriinnu.portpilot.network.filter` | None |
 
 ```sh
 /usr/bin/python3 -B scripts/test_network_filter_signing.py

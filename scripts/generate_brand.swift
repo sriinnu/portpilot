@@ -1,58 +1,104 @@
-// Reproducible native assets from the approved plug vector. No network or fonts.
-// Run from the repository root: swift scripts/generate_brand.swift
+// Run from the repository root with swift scripts/generate_brand.swift.
+// One vector drawing supplies the app, menu template, and README.
 import AppKit
 
-func color(_ hex: UInt32) -> NSColor {
-    NSColor(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let catalog = root.appendingPathComponent("Sources/PortPilot/Assets.xcassets")
+let brand = root.appendingPathComponent("assets/brand")
+let menu = catalog.appendingPathComponent("MenuBarIcon.imageset")
+let icons = catalog.appendingPathComponent("AppIcon.appiconset")
+
+func svg(_ body: String, size: Int = 100, height: Int? = nil) -> String {
+    let h = height ?? size
+    return """
+    <svg xmlns="http://www.w3.org/2000/svg" width="\(size)" height="\(h)" viewBox="0 0 \(size) \(h)">
+      \(body)
+    </svg>
+
+    """
 }
-func plugPath(in rect: CGRect) -> NSBezierPath {
-    let p = NSBezierPath()
-    p.move(to: .init(x: 8, y: 3)); p.line(to: .init(x: 8, y: 8))
-    p.move(to: .init(x: 16, y: 3)); p.line(to: .init(x: 16, y: 8))
-    p.move(to: .init(x: 6, y: 8)); p.line(to: .init(x: 18, y: 8)); p.line(to: .init(x: 18, y: 12))
-    p.curve(to: .init(x: 6, y: 12), controlPoint1: .init(x: 18, y: 20), controlPoint2: .init(x: 6, y: 20))
-    p.line(to: .init(x: 6, y: 8)); p.move(to: .init(x: 12, y: 18)); p.line(to: .init(x: 12, y: 21))
-    var transform = AffineTransform(); transform.translate(x: rect.minX, y: rect.minY); transform.scale(x: rect.width / 24, y: rect.height / 24)
-    p.transform(using: transform); p.lineWidth = rect.width / 24 * 1.45; p.lineCapStyle = .round; p.lineJoinStyle = .round
-    return p
+
+let inks = """
+<defs>
+  <linearGradient id="copper" x1="20%" y1="0%" x2="75%" y2="100%">
+    <stop stop-color="#ffe1ad"/><stop offset="0.5" stop-color="#ffab70"/><stop offset="1" stop-color="#ed7647"/>
+  </linearGradient>
+  <linearGradient id="tile" x1="25%" y1="0%" x2="70%" y2="100%">
+    <stop stop-color="#263d49"/><stop offset="0.52" stop-color="#14232f"/><stop offset="1" stop-color="#09121f"/>
+  </linearGradient>
+</defs>
+"""
+
+// Three input ports converge on a single path through a staggered brick wall.
+// Omit the bricks at menu-bar sizes so the gaps around the path stay open.
+func mark(template: Bool = false, compact: Bool = false) -> String {
+    let rim = template ? "black" : "url(#copper)"
+    let trace = template ? "black" : "#62ebdc"
+    let ports = template ? "black" : "#a2fff0"
+    let shield = "M50 5 C61 11 76 16 89 18 V43 C89 66 73 84 50 95 C27 84 11 66 11 43 V18 C24 16 39 11 50 5 Z"
+    let circuit = compact ? "M28 34 L50 54 L72 34 M50 32 V71" : "M29 32 V38 L50 51 L71 38 V32 M50 29 V72"
+    let wall = compact ? "" : """
+    <g fill="#ffab70">
+      <path d="M17 46 H31 V53 H18 Z M19 56 H26 V63 H22 Z M29 56 H42 V63 H29 Z M25 66 H40 V73 H31 Z"/>
+      <path d="M83 46 H69 V53 H82 Z M81 56 H74 V63 H78 Z M71 56 H58 V63 H71 Z M75 66 H60 V73 H69 Z"/>
+    </g>
+    """
+    let nodes = compact ? [(28, 34), (50, 30), (72, 34), (50, 71)] : [(29, 32), (50, 29), (71, 32), (50, 72)]
+    let circles = nodes.map { x, y in
+        "<circle cx=\"\(x)\" cy=\"\(y)\" r=\"\(compact ? 8 : 6)\"/>"
+    }.joined()
+    return """
+    <path d="\(shield)" fill="none" stroke="\(rim)" stroke-linejoin="round" stroke-width="\(compact ? 9 : 6.5)"/>
+    \(wall)
+    <path d="\(circuit)" fill="none" stroke="\(trace)" stroke-linejoin="round" stroke-width="\(compact ? 6.5 : 5)"/>
+    <g fill="\(ports)">\(circles)</g>
+    """
 }
-func png(size: Int, icon: Bool) throws -> Data {
-    guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { fatalError("Cannot allocate bitmap") }
-    NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = context
-    let cg = context.cgContext; cg.translateBy(x: 0, y: CGFloat(size)); cg.scaleBy(x: 1, y: -1)
-    let side = CGFloat(size)
-    if icon {
-        let box = CGRect(x: side * 0.08, y: side * 0.08, width: side * 0.84, height: side * 0.84)
-        let shape = NSBezierPath(roundedRect: box, xRadius: side * 0.19, yRadius: side * 0.19)
-        NSGradient(starting: color(0x343C37), ending: color(0x141719))!.draw(in: shape, angle: 75)
-        color(0x81725B).withAlphaComponent(0.55).setStroke(); shape.lineWidth = max(0.8, side * 0.002); shape.stroke()
-        color(0xE5AE82).setStroke(); plugPath(in: CGRect(x: side * 0.2, y: side * 0.2, width: side * 0.6, height: side * 0.6)).stroke()
-    } else {
-        NSColor.black.setStroke(); plugPath(in: CGRect(x: 0, y: 0, width: side, height: side)).stroke()
-    }
+
+func tile(compact: Bool) -> String {
+    svg("""
+    \(inks)
+    <rect x="8" y="8" width="84" height="84" rx="19" fill="url(#tile)" stroke="#48606a" stroke-width="0.4"/>
+    <g transform="translate(16 16) scale(0.68)">\(mark(compact: compact))</g>
+    """)
+}
+
+func png(_ vector: String, size: Int) throws -> Data {
+    guard let image = NSImage(data: Data(vector.utf8)),
+          let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size,
+              bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+              colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+          let context = NSGraphicsContext(bitmapImageRep: bitmap) else { fatalError("Cannot render vector") }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    context.imageInterpolation = .high
+    image.draw(in: CGRect(x: 0, y: 0, width: size, height: size))
     NSGraphicsContext.restoreGraphicsState()
     guard let data = bitmap.representation(using: .png, properties: [:]) else { fatalError("Cannot encode PNG") }
     return data
 }
-let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let icons = root.appendingPathComponent("Sources/PortPilot/Assets.xcassets/AppIcon.appiconset")
+
+let banner = svg("""
+<title>PortPilot</title>
+\(inks)
+<rect width="440" height="128" rx="24" fill="url(#tile)"/>
+<g transform="translate(24 18) scale(0.92)">\(mark())</g>
+<text x="137" y="85" fill="#f3f6f9" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
+  font-size="61" font-weight="650" letter-spacing="-2">PortPilot</text>
+""", size: 440, height: 128)
+let template = svg(mark(template: true, compact: true))
 let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: icons.appendingPathComponent("Contents.json"))) as! [String: Any]
 let images = manifest["images"] as! [[String: String]]
-let iconNames = try FileManager.default.contentsOfDirectory(atPath: icons.path).filter { $0.hasPrefix("icon_") && $0.hasSuffix(".png") }
-for name in iconNames {
-    let stem = name.dropFirst(5).split(separator: "x")[0]
-    guard let points = Int(stem) else { fatalError("Unexpected icon filename: \(name)") }
-    let pixels = points * (name.contains("@2x") ? 2 : 1)
-    try png(size: pixels, icon: true).write(to: icons.appendingPathComponent(name), options: .atomic)
+for entry in images {
+    guard let name = entry["filename"], let size = entry["size"], let scale = entry["scale"],
+          let points = Int(size.prefix { $0 != "x" }), let factor = Int(scale.dropLast())
+    else { fatalError("Invalid app icon entry: \(entry)") }
+    let pixels = points * factor
+    try png(tile(compact: pixels <= 32), size: pixels).write(to: icons.appendingPathComponent(name), options: .atomic)
 }
-let menu = root.appendingPathComponent("Sources/PortPilot/Assets.xcassets/MenuBarIcon.imageset")
-var entries: [[String: String]] = []
-for scale in 1...3 {
-    let name = "portpilot-plug@\(scale)x.png"
-    try png(size: 20 * scale, icon: false).write(to: menu.appendingPathComponent(name), options: .atomic)
-    entries.append(["idiom": "universal", "scale": "\(scale)x", "filename": name])
-}
-try JSONSerialization.data(withJSONObject: ["images": entries, "info": ["author": "xcode", "version": 1], "properties": ["template-rendering-intent": "template"]], options: [.prettyPrinted, .sortedKeys]).write(to: menu.appendingPathComponent("Contents.json"), options: .atomic)
-try png(size: 40, icon: false).write(to: root.appendingPathComponent("Sources/PortPilot/menubar_icon.png"), options: .atomic)
-try png(size: 512, icon: true).write(to: root.appendingPathComponent("assets/brand/portpilot-app-icon.png"), options: .atomic)
-print("Generated \(iconNames.count) app icons (\(images.count) active entries), 3 template menu icons, and brand preview.")
+try template.write(to: menu.appendingPathComponent("portpilot-network.svg"), atomically: true, encoding: .utf8)
+try png(template, size: 40).write(to: root.appendingPathComponent("Sources/PortPilot/menubar_icon.png"), options: .atomic)
+try png(tile(compact: false), size: 512).write(to: brand.appendingPathComponent("portpilot-app-icon.png"), options: .atomic)
+try svg("\(inks)\n\(mark())").write(to: brand.appendingPathComponent("portpilot-network.svg"), atomically: true, encoding: .utf8)
+try banner.write(to: brand.appendingPathComponent("portpilot-wordmark.svg"), atomically: true, encoding: .utf8)
+print("Generated \(images.count) app icons, menu template and brand previews.")

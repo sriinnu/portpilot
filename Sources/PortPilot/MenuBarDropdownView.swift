@@ -66,7 +66,7 @@ struct MenuBarDropdownView: View {
     private var header: some View {
         HStack(spacing: 12) {
             if direction == .shell { Text("❯_").font(interfaceFont(size: 25, design: .monospaced)).foregroundStyle(Theme.paletteAccent) }
-            else { PortPilotPlug().stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)).frame(width: 23, height: 23).padding(9).background(Theme.paletteAccent.opacity(0.13), in: RoundedRectangle(cornerRadius: direction.radius)).foregroundStyle(Theme.paletteAccent) }
+            else { PortPilotMark().frame(width: 23, height: 23).padding(9).background(Theme.paletteAccent.opacity(0.13), in: RoundedRectangle(cornerRadius: direction.radius)).foregroundStyle(Theme.paletteAccent) }
             VStack(alignment: .leading, spacing: 5) {
                 PortPilotIdentity(compact: true)
                 Text(direction == .play ? "Hey, local host." : direction == .orbit ? "Your local observatory." : direction == .shell ? "interactive / local" : direction.rawValue + " / local session")
@@ -149,7 +149,7 @@ struct MenuBarDropdownView: View {
                 if direction == .shell || direction == .relay || direction == .instrument {
                     Text(port.isUnixSocket ? "UNIX" : "\(port.port)").font(interfaceFont(size: 12, weight: .medium, design: .monospaced)).frame(width: 48, alignment: .leading).foregroundStyle(Theme.paletteAccent)
                 } else {
-                    PortPilotPlug().stroke(lineWidth: 1.4).frame(width: 17, height: 17).padding(7).background(Theme.paletteAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(Theme.paletteAccent)
+                    PortPilotMark().frame(width: 17, height: 17).padding(7).background(Theme.paletteAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(Theme.paletteAccent)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(port.command).font(interfaceFont(size: 11, weight: .medium)).lineLimit(1)

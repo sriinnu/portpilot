@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-HOST = "com.portpilot.app"
+HOST = "com.sriinnu.portpilot.network"
 PROVIDER = HOST + ".filter"
 NETWORK = "com.apple.developer.networking.networkextension"
 FILTER = "content-filter-provider-systemextension"

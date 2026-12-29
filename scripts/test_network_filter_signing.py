@@ -38,6 +38,22 @@ class SigningTests(unittest.TestCase):
             signing.check_profile(p, TEAM, FINGERPRINT, bundle)
             signing.check_entitlements(p["Entitlements"], TEAM, bundle, signed=True)
 
+    def test_profile_wildcard_group_is_not_a_signed_permission(self):
+        for bundle in (signing.HOST, signing.PROVIDER):
+            p = profile(bundle)
+            p["Entitlements"][signing.GROUPS] = [f"{TEAM}.*"]
+            signing.check_profile(p, TEAM, FINGERPRINT, bundle)
+            with self.assertRaisesRegex(ValueError, "signed application groups"):
+                signing.check_entitlements(p["Entitlements"], TEAM, bundle, signed=True)
+
+    def test_network_build_rejects_standard_app_identity_and_debug_signing(self):
+        for bundle in (signing.HOST, signing.PROVIDER):
+            e = profile(bundle)["Entitlements"]
+            for key, value in [(signing.APP_ID, f"{TEAM}.com.portpilot.app"),
+                               ("com.apple.security.get-task-allow", True)]:
+                with self.subTest(bundle=bundle, key=key), self.assertRaises(ValueError):
+                    signing.check_entitlements({**e, key: value}, TEAM, bundle, signed=True)
+
     def test_rejects_expired_development_foreign_or_unrelated_profiles(self):
         p = profile(signing.PROVIDER)
         for key, bad in [
@@ -95,7 +111,7 @@ class EmbeddedBundleTests(unittest.TestCase):
     def setUp(self):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
-        self.app = Path(root.name) / "PortPilot.app"
+        self.app = Path(root.name) / "PortPilot Network.app"
         self.provider = self.app / "Contents/Library/SystemExtensions" / (signing.PROVIDER + ".systemextension")
         self.profiles = {self.app: profile(signing.HOST), self.provider: profile(signing.PROVIDER)}
         self.archs = {self.app: b"arm64 x86_64", self.provider: b"arm64 x86_64"}

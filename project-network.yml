@@ -5,32 +5,41 @@ settings:
   base:
     CODE_SIGN_IDENTITY: "Developer ID Application"
     CODE_SIGN_STYLE: Manual
+    # Local Xcode builds otherwise add get-task-allow even in Release.
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 targets:
   PortPilot:
+    productName: PortPilot Network
     sources:
       - NetworkFilter/FilterBridge.swift
       - NetworkFilter/FilterClient.swift
       - NetworkFilter/FilterControls.swift
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sriinnu.portpilot.network
+        PRODUCT_NAME: PortPilot Network
+        PRODUCT_MODULE_NAME: PortPilot
+        EXECUTABLE_NAME: PortPilot
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PORTPILOT_NETWORK_FILTER"
         CODE_SIGN_ENTITLEMENTS: NetworkFilter/Host.entitlements
         PROVISIONING_PROFILE_SPECIFIER: "$(PORTPILOT_HOST_PROFILE)"
     entitlements:
       path: NetworkFilter/Host.entitlements
       properties:
+        com.apple.application-identifier: "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)"
+        com.apple.developer.team-identifier: "$(DEVELOPMENT_TEAM)"
         com.apple.developer.system-extension.install: true
         com.apple.developer.networking.networkextension:
           - content-filter-provider-systemextension
         com.apple.security.application-groups:
-          - "$(TeamIdentifierPrefix)com.portpilot.app.filter"
+          - "$(TeamIdentifierPrefix)com.sriinnu.portpilot.network.filter"
     dependencies:
       - target: PortPilotFilter
         embed: true
         codeSign: false
   PortPilotFilter:
     type: system-extension
-    productName: com.portpilot.app.filter
+    productName: com.sriinnu.portpilot.network.filter
     platform: macOS
     sources:
       - NetworkFilter/main.swift
@@ -42,8 +51,8 @@ targets:
       - Sources/PortManagerLib/ProxyCIDR.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.portpilot.app.filter
-        PRODUCT_NAME: com.portpilot.app.filter
+        PRODUCT_BUNDLE_IDENTIFIER: com.sriinnu.portpilot.network.filter
+        PRODUCT_NAME: com.sriinnu.portpilot.network.filter
         PRODUCT_MODULE_NAME: PortPilotFilter
         OTHER_LDFLAGS: "$(inherited) -lbsm"
         ENABLE_HARDENED_RUNTIME: YES
@@ -54,7 +63,9 @@ targets:
     entitlements:
       path: NetworkFilter/Provider.entitlements
       properties:
+        com.apple.application-identifier: "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)"
+        com.apple.developer.team-identifier: "$(DEVELOPMENT_TEAM)"
         com.apple.developer.networking.networkextension:
           - content-filter-provider-systemextension
         com.apple.security.application-groups:
-          - "$(TeamIdentifierPrefix)com.portpilot.app.filter"
+          - "$(TeamIdentifierPrefix)com.sriinnu.portpilot.network.filter"

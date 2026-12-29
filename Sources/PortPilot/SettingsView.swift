@@ -87,8 +87,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             // Branding header
             HStack(spacing: 8) {
-                PortPilotPlug().stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                    .font(.system(size: 16, weight: .medium))
+                PortPilotMark()
                     .foregroundColor(Theme.Liquid.headerIcon)
                     .frame(width: 28, height: 28)
                     .background(Circle().fill(Theme.Liquid.accentPurpleMuted))
@@ -504,7 +503,7 @@ struct IconPackPreviewCard: View {
                 .frame(width: 132, height: 76)
                 .overlay(
                     HStack(spacing: 12) {
-                        PortPilotPlug().stroke(lineWidth: 1.5).frame(width: 19, height: 19)
+                        PortPilotMark().frame(width: 19, height: 19)
                         Image(systemName: symbol("cylinder.fill", "cylinder"))
                         Image(systemName: symbol("shippingbox.fill", "shippingbox"))
                     }
@@ -1195,8 +1194,8 @@ struct AboutSettingsView: View {
             Spacer()
 
             // App icon
-            PortPilotPlug().stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                .font(.system(size: 56, weight: .light))
+            PortPilotMark()
+                .padding(12)
                 .foregroundStyle(
                     LinearGradient(
                         colors: [Theme.Liquid.accentPurple, Theme.Section.kubernetes],

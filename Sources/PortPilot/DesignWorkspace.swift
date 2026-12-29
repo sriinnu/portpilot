@@ -114,7 +114,7 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
             PortPilotIdentity(compact: true).padding(.vertical, 10)
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Button { selectedTab = tab } label: {
-                    Image(systemName: tab == .ports ? "powerplug" : tab == .security ? "exclamationmark.bubble" : "clock")
+                    Image(systemName: tab == .ports ? "network" : tab == .security ? "exclamationmark.bubble" : "clock")
                         .font(interfaceFont(size: 17)).frame(width: 38, height: 38)
                         .background(selectedTab == tab ? Theme.paletteAccent.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 11))
                         .foregroundStyle(selectedTab == tab ? Theme.paletteAccent : .secondary)
@@ -317,7 +317,7 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
                 ForEach(ports) { port in
                     Button { viewModel.selectedPort = port } label: {
                         VStack(alignment: .leading, spacing: 12) {
-                            HStack { PortPilotPlug().stroke(lineWidth: 1.5).frame(width: 15, height: 15); Spacer(); Text(port.protocolName.uppercased()).font(interfaceFont(size: 9, design: .monospaced)) }
+                            HStack { PortPilotMark().frame(width: 15, height: 15); Spacer(); Text(port.protocolName.uppercased()).font(interfaceFont(size: 9, design: .monospaced)) }
                             Text(port.isUnixSocket ? "UNIX" : ":\(port.port)").font(interfaceFont(size: 31, weight: .semibold, design: .monospaced)).tracking(-1)
                             Text(port.command).font(interfaceFont(size: 13, weight: .semibold)).lineLimit(1)
                             Text("PID \(port.pid) · \(port.user)").font(interfaceFont(size: 9)).foregroundStyle(.secondary)
