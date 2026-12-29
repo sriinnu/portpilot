@@ -23,38 +23,89 @@ public struct DockerInfo: Identifiable, Equatable, Sendable {
     }
 }
 
-extension PortManager {
+/// A Docker backend PID can publish different containers on different ports.
+struct DockerListener: Hashable, Sendable {
+    let pid: Int
+    let incarnation: String
+    let port: Int
+    let transport: String
 
-    /// The container whose published ports include `port`, if any. Two docker
-    /// calls worst case (`ps`, then `port` per candidate) — call off the main
-    /// thread. nil when docker is missing, unreachable, or nothing maps `port`.
-    public static func getContainerInfo(forPort port: Int) -> DockerInfo? {
-        guard let psOutput = dockerRun(["ps", "--format", "{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}"]) else {
-            return nil
-        }
-        for line in psOutput.components(separatedBy: "\n") {
-            guard !line.isEmpty else { continue }
-            let parts = line.split(separator: "|")
-            guard parts.count >= 4 else { continue }
-
-let containerId = String(parts[0])
-if let ports = dockerRun(["port", containerId]),
-   ports.split(separator: "\n").contains(where: { line in
-       guard let r = line.range(of: ":\(port)") else { return false }
-       let after = line[r.upperBound...]
-       return after.isEmpty || !after.first!.isNumber
-   }) || ports.contains("\(port)/") {
-                return DockerInfo(
-                    containerId: containerId,
-                    containerName: String(parts[1]),
-                    imageName: String(parts[2]),
-                    status: String(parts[3])
-                )
-            }
-        }
-        return nil
+    init?(_ process: PortProcess) {
+        let proto = process.protocolName.lowercased()
+        guard (2...Int(Int32.max)).contains(process.pid), (1...65535).contains(process.port),
+              proto == "tcp" || proto == "udp",
+              let token = process.processIdentityToken, !token.isEmpty else { return nil }
+        pid = process.pid
+        incarnation = token
+        port = process.port
+        transport = proto
     }
 
+    /// Check both sides of the asynchronous Docker query. This still leaves
+    /// a race between the final check and Docker accepting a command.
+    func currentContainer(
+        identity: (Int) -> String? = { PortManager().processIncarnationToken(pid: $0) },
+        read: ([String]) -> String? = { PortManager.dockerRun($0) }
+    ) -> DockerInfo? {
+        guard identity(pid) == incarnation,
+              let info = PortManager.lookupContainer(port: port, transport: transport, read: read),
+              identity(pid) == incarnation else { return nil }
+        return info
+    }
+
+    enum Action: String, Sendable { case stop, restart }
+    enum Result: Sendable { case unverified, failed, succeeded }
+
+    func control(
+        _ action: Action, expectedID: String,
+        identity: (Int) -> String? = { PortManager().processIncarnationToken(pid: $0) },
+        read: ([String]) -> String? = { PortManager.dockerRun($0) },
+        execute: ([String], TimeInterval) -> Bool = { PortManager.dockerRunQuiet($0, timeout: $1) }
+    ) -> Result {
+        guard currentContainer(identity: identity, read: read)?.containerId == expectedID else { return .unverified }
+        let ok = execute([action.rawValue, expectedID], action == .stop ? 30 : 60)
+        return ok ? .succeeded : .failed
+    }
+}
+
+extension PortManager {
+    public static func getContainerInfo(forPort port: Int) -> DockerInfo? {
+        lookupContainer(port: port, transport: nil) { dockerRun($0) }
+    }
+
+    /// Match only the published host side of "80/tcp -> 127.0.0.1:8080".
+    /// A snapshot without a host address cannot select between two containers
+    /// publishing the same transport and port on different interfaces.
+    static func lookupContainer(port: Int, transport: String?, read: ([String]) -> String?) -> DockerInfo? {
+        guard (1...65535).contains(port),
+              let listing = read(["ps", "--no-trunc", "--format", "{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}"])
+        else { return nil }
+        var result: DockerInfo?
+        for line in listing.split(separator: "\n") {
+            let parts = line.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
+            guard parts.count == 4, parts[0].count == 64, parts[0].allSatisfy(\.isHexDigit) else { return nil }
+            let id = String(parts[0])
+            guard let mappings = read(["port", id]) else { return nil }
+            var matches = false
+            for mapping in mappings.split(separator: "\n") {
+                let fields = mapping.split(whereSeparator: { $0.isWhitespace })
+                guard fields.count == 3, fields[1] == "->" else { return nil }
+                let target = fields[0].split(separator: "/", omittingEmptySubsequences: false)
+                guard target.count == 2, let internalPort = UInt16(target[0]), internalPort > 0,
+                      let colon = fields[2].lastIndex(of: ":"), colon != fields[2].startIndex,
+                      let published = UInt16(fields[2][fields[2].index(after: colon)...]), published > 0
+                else { return nil }
+                let proto = target[1].lowercased()
+                if published == port && (transport == nil || proto == transport) { matches = true }
+            }
+            if matches {
+                guard result == nil else { return nil }
+                result = DockerInfo(containerId: id, containerName: String(parts[1]),
+                                    imageName: String(parts[2]), status: String(parts[3]))
+            }
+        }
+        return result
+    }
 
     /// Candidate docker binaries in preference order. Docker Desktop and
     /// OrbStack both symlink into /usr/local/bin; Homebrew's docker-cli
@@ -77,7 +128,7 @@ if let ports = dockerRun(["port", containerId]),
     public static func dockerRun(_ args: [String], timeout: TimeInterval = 10) -> String? {
         guard let binary = dockerBinary() else { return nil }
         let result = PortManager().runProcess(binary, arguments: args, timeout: timeout)
-        guard result.exitStatus == 0, !result.timedOut else { return nil }
+        guard result.exitStatus == 0, !result.timedOut, !result.outputTruncated else { return nil }
         return result.output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

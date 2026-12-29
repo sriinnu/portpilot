@@ -420,6 +420,7 @@ class PortViewModel: ObservableObject {
                 guard latestRefreshID == refreshID else { return }
 
                 dockerInfoCache.removeAll()
+                dockerSnapshot = refreshID
                 parentProcessNameCache = snapshot.parentProcessNames
                 allPortsCache = snapshot.processes.sorted {
                     // I keep network ports ahead of sockets so the main list stays stable.
@@ -1046,41 +1047,25 @@ class PortViewModel: ObservableObject {
         "docker", "dockerd", "containerd", "docker-compose",
         "com.docker.hyperkit", "com.docker.vpnkit", "docker-proxy"
     ]
-    // Docker info cache to avoid blocking calls during rendering
-    // Keyed by PID since a Docker container/process may expose multiple ports
-    private var dockerInfoCache: [Int: DockerInfo?] = [:]
-    /// PIDs with a docker lookup already in flight, so body re-evaluations
-    /// don't fan out one `docker ps` per render.
-    private var dockerLookupsInFlight: Set<Int> = []
+    private var dockerInfoCache: [DockerListener: DockerInfo?] = [:]
+    private var dockerLookupsInFlight: Set<DockerListener> = []
+    private var dockerSnapshot = UUID()
 
-    /// Returns cached Docker container info. Never blocks - returns nil if not cached yet.
+    /// Cache per listener and process incarnation, including confirmed no-match results.
     func dockerInfo(for port: PortProcess) -> DockerInfo? {
-        let command = port.command.lowercased()
+        guard isDockerContainer(for: port), let listener = DockerListener(port) else { return nil }
+        if let cached = dockerInfoCache[listener] { return cached }
+        guard dockerLookupsInFlight.insert(listener).inserted else { return nil }
 
-        let isDockerRelated = Self.dockerProcessNames.contains(command) ||
-                            command.contains("docker") ||
-                            command.contains("containerd")
-
-        guard isDockerRelated else { return nil }
-
-        // Return cached value if available (keyed by PID for correctness)
-        if let cached = dockerInfoCache[port.pid] {
-            return cached
-        }
-        guard !dockerLookupsInFlight.contains(port.pid) else { return nil }
-        dockerLookupsInFlight.insert(port.pid)
-
-        // Fetch asynchronously - don't block the main thread
-        let portNum = port.port
-        let pid = port.pid
-        Task.detached(priority: .utility) { [weak self] in
-            let containerInfo = PortManager.getContainerInfo(forPort: portNum)
-            await MainActor.run {
-                guard let self = self else { return }
-                self.dockerLookupsInFlight.remove(pid)
-                self.dockerInfoCache[pid] = containerInfo
-                self.objectWillChange.send()
-            }
+        let snapshot = dockerSnapshot
+        let query = Task.detached(priority: .utility) { listener.currentContainer() }
+        Task { [weak self] in
+            let info = await query.value
+            guard let self else { return }
+            self.dockerLookupsInFlight.remove(listener)
+            guard self.dockerSnapshot == snapshot else { return }
+            self.dockerInfoCache.updateValue(info, forKey: listener)
+            self.objectWillChange.send()
         }
         return nil
     }
@@ -1093,33 +1078,26 @@ class PortViewModel: ObservableObject {
                command.contains("containerd")
     }
 
-    /// Stop a Docker container off the main thread, then refresh so the UI
-    /// reflects the new container state instead of a stale cache entry.
-    func stopContainer(_ containerId: String) {
-        let task = Task.detached(priority: .userInitiated) {
-            PortManager.dockerRunQuiet(["stop", containerId], timeout: 30)
+    func controlContainer(_ action: DockerListener.Action, id: String, for port: PortProcess) {
+        guard let listener = DockerListener(port) else {
+            raiseError("Listener identity unavailable. Refresh ports and try again.")
+            return
         }
+        let task = Task.detached(priority: .userInitiated) { listener.control(action, expectedID: id) }
         Task {
-            let ok = await task.value
-            if !ok {
-                raiseError("Failed to stop container \(containerId.prefix(12)) — is Docker running?")
+            let result = await task.value
+            let message: String
+            switch result {
+            case .succeeded:
+                let verb = action == .stop ? "Stopped" : "Restarted"
+                message = "\(verb) container \(id.prefix(12))"
+            case .unverified:
+                message = "Couldn’t confirm the Docker mapping for port \(port.port). No command sent."
+            case .failed:
+                message = "Docker didn’t confirm the \(action.rawValue) for container \(id.prefix(12))."
             }
-            addLog(source: "docker", message: ok ? "Stopped container \(containerId.prefix(12))" : "Failed to stop container \(containerId.prefix(12))", level: ok ? .info : .error)
-            refreshPorts()
-        }
-    }
-
-    /// Restart a Docker container off the main thread, then refresh.
-    func restartContainer(_ containerId: String) {
-        let task = Task.detached(priority: .userInitiated) {
-            PortManager.dockerRunQuiet(["restart", containerId], timeout: 60)
-        }
-        Task {
-            let ok = await task.value
-            if !ok {
-                raiseError("Failed to restart container \(containerId.prefix(12)) — is Docker running?")
-            }
-            addLog(source: "docker", message: ok ? "Restarted container \(containerId.prefix(12))" : "Failed to restart container \(containerId.prefix(12))", level: ok ? .info : .error)
+            if result != .succeeded { raiseError(message) }
+            addLog(source: "docker", message: message, level: result == .succeeded ? .info : .error)
             refreshPorts()
         }
     }

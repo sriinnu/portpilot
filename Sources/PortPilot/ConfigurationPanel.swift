@@ -509,8 +509,8 @@ struct ConfigurationPanel: View {
                             containerName: info.containerName,
                             imageName: info.imageName,
                             containerId: info.containerId,
-                            onStop: { viewModel.stopContainer(info.containerId) },
-                            onRestart: { viewModel.restartContainer(info.containerId) }
+                            onStop: { viewModel.controlContainer(.stop, id: info.containerId, for: port) },
+                            onRestart: { viewModel.controlContainer(.restart, id: info.containerId, for: port) }
                         )
                     }
                 }
