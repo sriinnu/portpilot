@@ -1,12 +1,38 @@
 <p align="left"><img src="assets/brand/portpilot-wordmark.svg" width="480" alt="P/ PortPilot"></p>
 
-# P/ PortPilot
+# PortPilot
 
-PortPilot inspects what is running on the machine: listening TCP/UDP ports, Unix-socket daemons, established connections, and cronjobs. It ships as a macOS menu bar app (`PortPilot.app`), a CLI (`portpilot`), and a terminal UI (`portpilot-tui`), with selected Linux/WSL paths and planned/partial native Windows support. It classifies processes by executable path, kills or pauses processes by port, guards ports against squatters, tracks port lifecycle events on a timeline, and runs a local TCP proxy.
+Find the process holding a port, see who connected to it, and compare what
+changed between two runs. Use the macOS menu bar app, the `portpilot` CLI
+or the `portpilot-tui` terminal interface.
 
-Related docs: [ARCHITECTURE.md](ARCHITECTURE.md) (source tree, tech stack),
-[CHANGELOG.md](CHANGELOG.md) (release history), and the wiki-ready
-[Security measures](docs/wiki/Security-Measures.md) page.
+[Install](#installation) · [CLI reference](#cli-reference) · [Platform support](#platform-support) · [Security](docs/wiki/Security-Measures.md) · [Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
+
+To check a busy development port without interrupting the service, run
+
+```sh
+portpilot list --start 3000 --end 3000
+portpilot pid 3000
+```
+
+In the app, select a listener to inspect its owner and connections. Pausing
+or stopping the process affects **all** its ports. To control traffic through
+one local proxy, select that listener in **Network** instead.
+
+## Network tools in this source tree
+
+| What you want to do | Where to start | What it covers |
+| --- | --- | --- |
+| Inspect a request and its response | [Quick Proxy](docs/HTTP_INSPECTION.md#quick-proxy) | Supported HTTP/1 traffic routed through the inspector. Body capture is opt-in. |
+| Give two agents different routes | [New agent route](docs/NETWORK_CONTROLS.md#route-two-agents) | Proxy-aware clients using your local HTTP CONNECT or SOCKS5 gateways. |
+| Block a hostname or make a temporary exception | [Site firewall](docs/NETWORK_CONTROLS.md#block-a-site) | New tunnels on the selected agent route. Direct connections bypass it. |
+| Compare two tasks | [Activity runs](docs/ACTIVITY_RUNS.md) | Sampled sockets across the Mac. Other apps can affect the comparison. |
+
+**Optional macOS filter.** Process and account rules for new outbound
+sockets require a [separately provisioned build](docs/NETWORK_CONTROLS.md#developer-id-test-build)
+and macOS approval. The standard app build omits the extension. Hostname
+rules depend on the name macOS supplies. The filter cannot read encrypted
+HTTPS payloads. The alert list only flags observations.
 
 ## Seven interfaces. One local utility.
 
@@ -65,6 +91,100 @@ they are not sent to the app as raw data or saved. Endpoint metadata remains
 private session memory. No automatic start, privileged helper, or elevated
 runtime is provided. If the current user cannot access capture devices, the
 feature reports that limitation. This capability is macOS-app-only.
+
+### Inspect local HTTP and HTTPS (source build)
+
+Click **Requests** beside a TCP listener or choose **View requests** from
+its menu. For an [opted-in Node development server](docs/HTTP_INSPECTION.md#direct-server-inspection),
+PortPilot reads incoming requests from the process after TLS. Clients keep
+their normal address and certificate trust. The bundled helper needs a
+one-time change to the server. Use test data because other processes running
+in your Mac account can also read that server's development feed.
+
+The same action can open an existing Quick Proxy route for that port.
+Selecting a PID alone cannot reveal an arbitrary app's HTTPS content or
+recover older requests.
+
+#### Quick Proxy
+
+Quick Proxy includes a native HTTP/1 inspector. It can also act as the HTTPS
+endpoint for an explicitly configured development client. No companion app,
+system proxy change or system certificate installation is required.
+
+1. Select the TCP listener for a development service you control, for example
+   an HTTP server listening on IPv4 loopback port 3000.
+2. Open **Overview → Quick Proxy → Inspect HTTP**, enter a different unused
+   listen port such as 9001 and choose the client and service protocols.
+   **Summary** hides paths. **Full details** records URLs, headers and bodies
+   in memory. Use synthetic data because these can contain secrets.
+   Choose **Start inspection**.
+3. When the listener is ready, point your test client at the displayed address,
+   for example `http://127.0.0.1:9001`. For HTTPS, save the public certificate
+   and give it to the client for this session using the displayed curl example.
+   PortPilot forwards the original HTTP bytes, including Host. Direct
+   connections to port 3000 bypass it.
+4. Open **Requests → Details** to compare headers, text, JSON or hex side by
+   side. Choose a connection ID to follow one connection. If PortPilot observed a new
+   TCP listener during inspection, the inspector compares response times and
+   errors on both sides of that observation when both have samples.
+5. Point your client back at the original service before choosing **Stop
+   inspection**. Closing the sheet leaves forwarding running. Stop drops the
+   session history and closes its connections.
+
+Each inspection keeps 200 summaries, at most 1 MiB per body and 16 MiB of
+bodies in total. Unreported TLS traffic, HTTP/2 and upgraded traffic stay opaque. See
+[HTTP inspection](docs/HTTP_INSPECTION.md) for limitations and the native roadmap.
+
+### Network controls
+
+Open **Network** in the Mac toolbar. **Mac connections** is a sampled view.
+Choose a Quick Proxy listener to pause both directions, disconnect a client,
+deny a source IP or subnet, or block the whole listener. **Events** shows
+the latest 256 events and links a TCP connection to its captured HTTP requests.
+The existing alert list continues to flag observations only.
+
+**New agent route** opens separate Terminal sessions through existing local
+HTTP CONNECT or SOCKS5 gateways. Only proxy-aware clients use the route.
+PortPilot does not supply VPN exits or verify geography. A separate, optional
+system extension build adds temporary rules for selected processes' new
+outbound connections. It needs provisioning, macOS approval and live testing.
+
+**Network → Site firewall** can block listed hostnames or allow only listed
+names. Match an exact host such as `metrics.example.test` or include all
+its subdomains. Use **Manage profiles** to prepare a list offline, or
+**Profiles** within a scope to review and apply one. Saved profiles never
+activate automatically. **Exceptions** allows one exact name for 5, 15 or
+60 minutes. **Decisions** can show the latest 64 checks in memory.
+
+Choose an agent route to apply a policy to its proxy-aware clients.
+While any rule is active, new tunnels on that route must use HTTP CONNECT or
+unauthenticated SOCKS5 CONNECT with a hostname. Plain HTTP and IP targets
+are refused. Existing tunnels and direct connections are unaffected.
+With the optional approved filter you can also target your Mac account
+or one running process. It checks new outbound sockets when macOS supplies
+a hostname. This path still requires signed on-device acceptance.
+
+**MCP** grants read-only access to one listener's counts and event types for
+up to ten minutes. See [Network controls](docs/NETWORK_CONTROLS.md) for setup,
+scope, limits and recovery.
+
+### Activity runs on macOS
+
+Open **Network → Activity**, name a run, click **Record** and start a task.
+Use **Map** to rewind through observed ports and peers or **Changes** to
+jump to a sample. Stop, repeat the task and choose **Compare** to see
+relationships observed in only one run. A run covers visible sockets across
+the Mac. Other apps can contribute to the difference.
+
+Runs are temporary unless you choose **Save on Mac**. In **Session**, link a
+saved run to a Lakshmana Rekha session or a Chitragupta task and lane. Reuse
+those IDs on a second run to compare them directly. You supply the IDs.
+PortPilot doesn't contact either app or attribute sockets to a task.
+
+`portpilot activity` lists saved summaries without session IDs. Only
+`portpilot activity --run "$RUN_ID" --linked` or **Copy linked report**
+includes them in a report. Right-click a saved run to copy its command.
+See [Activity runs](docs/ACTIVITY_RUNS.md) for examples, storage and schemas.
 
 ## Requirements
 
@@ -166,6 +286,11 @@ xcodegen generate                            # regenerate PortPilot.xcodeproj fr
 xcodebuild -project PortPilot.xcodeproj -scheme PortPilot \
     -configuration Release -derivedDataPath .build/xcode build
 ```
+
+For the optional filter, follow the [Developer ID test build](docs/NETWORK_CONTROLS.md#developer-id-test-build)
+and [operator-assisted loopback checks](docs/NETWORK_CONTROLS.md#operator-assisted-loopback-checks).
+The Swift tests use an anonymous XPC connection. Only the operator checks
+exercise macOS flow delivery and enforcement.
 
 The Xcode scheme for the CLI target is `PortPilotCLI`, not `portpilot` — the two scheme names collide on case-insensitive filesystems (see CHANGELOG 3.1.0).
 

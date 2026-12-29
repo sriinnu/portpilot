@@ -7,6 +7,46 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BA1000000000000000000004 /* HTTPInspection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1000000000000000000001 /* HTTPInspection.swift */; };
+		BA1000000000000000000005 /* HTTP1Observer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1000000000000000000002 /* HTTP1Observer.swift */; };
+		BA2000000000000000000005 /* HTTPMessageDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2000000000000000000002 /* HTTPMessageDetail.swift */; };
+		BA6000000000000000000005 /* ServiceHTTPSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA6000000000000000000002 /* ServiceHTTPSource.swift */; };
+		BB3000000000000000000005 /* ProxyCIDR.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB3000000000000000000002 /* ProxyCIDR.swift */; };
+		BB2000000000000000000005 /* NetworkMCP.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2000000000000000000002 /* NetworkMCP.swift */; };
+		BB1000000000000000000005 /* ProcessNetworkPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000000000000000000002 /* ProcessNetworkPolicy.swift */; };
+		AC1000000000000000000005 /* ActivityRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1000000000000000000002 /* ActivityRun.swift */; };
+		AC2000000000000000000005 /* ActivitySampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2000000000000000000002 /* ActivitySampler.swift */; };
+		AC3000000000000000000005 /* ActivityArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3000000000000000000002 /* ActivityArchive.swift */; };
+		BA8000000000000000000005 /* NetworkControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8000000000000000000002 /* NetworkControls.swift */; };
+		AC8000000000000000000005 /* SiteFirewall.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC8000000000000000000002 /* SiteFirewall.swift */; };
+		ACB000000000000000000005 /* SitePolicyArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACB000000000000000000002 /* SitePolicyArchive.swift */; };
+		AC9000000000000000000005 /* RouteHandshake.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC9000000000000000000002 /* RouteHandshake.swift */; };
+		BA3000000000000000000005 /* HTTPBodyPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3000000000000000000002 /* HTTPBodyPreview.swift */; };
+		BA4000000000000000000005 /* LoopbackHTTPS.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA4000000000000000000002 /* LoopbackHTTPS.swift */; };
+		BA1000000000000000000006 /* HTTPInspection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1000000000000000000001 /* HTTPInspection.swift */; };
+		BA1000000000000000000007 /* HTTP1Observer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1000000000000000000002 /* HTTP1Observer.swift */; };
+		BA2000000000000000000007 /* HTTPMessageDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2000000000000000000002 /* HTTPMessageDetail.swift */; };
+		BA6000000000000000000007 /* ServiceHTTPSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA6000000000000000000002 /* ServiceHTTPSource.swift */; };
+		BB3000000000000000000007 /* ProxyCIDR.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB3000000000000000000002 /* ProxyCIDR.swift */; };
+		BB2000000000000000000007 /* NetworkMCP.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2000000000000000000002 /* NetworkMCP.swift */; };
+		BB1000000000000000000007 /* ProcessNetworkPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1000000000000000000002 /* ProcessNetworkPolicy.swift */; };
+		AC1000000000000000000007 /* ActivityRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1000000000000000000002 /* ActivityRun.swift */; };
+		AC2000000000000000000007 /* ActivitySampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2000000000000000000002 /* ActivitySampler.swift */; };
+		AC3000000000000000000007 /* ActivityArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3000000000000000000002 /* ActivityArchive.swift */; };
+		BA8000000000000000000007 /* NetworkControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8000000000000000000002 /* NetworkControls.swift */; };
+		AC8000000000000000000007 /* SiteFirewall.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC8000000000000000000002 /* SiteFirewall.swift */; };
+		ACB000000000000000000007 /* SitePolicyArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACB000000000000000000002 /* SitePolicyArchive.swift */; };
+		AC9000000000000000000007 /* RouteHandshake.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC9000000000000000000002 /* RouteHandshake.swift */; };
+		BA3000000000000000000007 /* HTTPBodyPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3000000000000000000002 /* HTTPBodyPreview.swift */; };
+		BA4000000000000000000007 /* LoopbackHTTPS.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA4000000000000000000002 /* LoopbackHTTPS.swift */; };
+		BA1000000000000000000008 /* HTTPInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1000000000000000000003 /* HTTPInspectorView.swift */; };
+		BA5000000000000000000008 /* HTTPExchangeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5000000000000000000003 /* HTTPExchangeView.swift */; };
+		AC4000000000000000000008 /* ActivityPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC4000000000000000000003 /* ActivityPanel.swift */; };
+		AC7000000000000000000008 /* ActivityContextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7000000000000000000003 /* ActivityContextView.swift */; };
+		ACA000000000000000000008 /* SiteFirewallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA000000000000000000003 /* SiteFirewallView.swift */; };
+		ACC000000000000000000008 /* SiteProfilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC000000000000000000003 /* SiteProfilesView.swift */; };
+		AC5000000000000000000008 /* ActivityMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5000000000000000000003 /* ActivityMap.swift */; };
+		BA9000000000000000000008 /* NetworkPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9000000000000000000003 /* NetworkPanel.swift */; };
 		02424985B3D3D0153B71C2E8 /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 950D3EAE1DAC9443D0979369 /* FavoritesManager.swift */; };
 		05310515E4BC93003B3D650C /* AlertState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67F6CE164D2E1BBC53B9C25 /* AlertState.swift */; };
 		0813736798DBF4D53B93BA16 /* ProtocolDonut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C9C58EDD11939BD17079DF5 /* ProtocolDonut.swift */; };
@@ -86,6 +126,7 @@
 		D0BD567BD3E7A7F398A9B763 /* BlocklistCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9127CB5A4B46B8F0360C3865 /* BlocklistCommand.swift */; };
 		D36F3790D2FAC34420C04A6B /* CronRunManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F711AA3C5F81B0E5670E2023 /* CronRunManager.swift */; };
 		DF5E4A8F751D7C40856D8F17 /* menubar_icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 64AC2C24FB81D274ADBAA08D /* menubar_icon.png */; };
+		BA7000000000000000000001 /* portpilot-dev.cjs in Resources */ = {isa = PBXBuildFile; fileRef = BA7000000000000000000002 /* portpilot-dev.cjs */; };
 		E1A03A464A6EAB4D026ED740 /* HistoryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30DEE0B5319A7E0284879DD3 /* HistoryManager.swift */; };
 		E1B9459CF5A0F9DA25B3B237 /* ThemeColorPair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53AC899CC04843CF4593F661 /* ThemeColorPair.swift */; };
 		E2851162D6E2FE56F6B01127 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 306E20A02CAD6507A9EABC0D /* AppSettings.swift */; };
@@ -94,6 +135,7 @@
 		ECA0CC5E1D90C6229D0A0F2F /* ThreatDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39C1B82CDCBE969D0494E605 /* ThreatDetector.swift */; };
 		ED267D7980B6D77CD820D0BB /* Palettes+Character.swift in Sources */ = {isa = PBXBuildFile; fileRef = F513CD4DA916564130D1A2F8 /* Palettes+Character.swift */; };
 		ED5628FAAFDFF4140B8FD6DF /* PortManager+Docker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4A83897BFD7F8CD42F50F3 /* PortManager+Docker.swift */; };
+		AC6000000000000000000001 /* ActivityRunStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6000000000000000000002 /* ActivityRunStore.swift */; };
 		EEEB821FFD7DF066A9B2C9F1 /* ActivityLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE5FB6FE1A412940C9079FD /* ActivityLogStore.swift */; };
 		F35FDFC0E038FFECFB4BFB2C /* Sparkline.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4817059CE1DE690B5A924FB /* Sparkline.swift */; };
 		F438C3C737DDF89CC82661F9 /* PortManager+Connections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D335FC05100CC2892A4101D /* PortManager+Connections.swift */; };
@@ -110,6 +152,30 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		BA1000000000000000000001 /* HTTPInspection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPInspection.swift; sourceTree = "<group>"; };
+		BA1000000000000000000002 /* HTTP1Observer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTP1Observer.swift; sourceTree = "<group>"; };
+		BA2000000000000000000002 /* HTTPMessageDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPMessageDetail.swift; sourceTree = "<group>"; };
+		BA6000000000000000000002 /* ServiceHTTPSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceHTTPSource.swift; sourceTree = "<group>"; };
+		BB3000000000000000000002 /* ProxyCIDR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyCIDR.swift; sourceTree = "<group>"; };
+		BB2000000000000000000002 /* NetworkMCP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMCP.swift; sourceTree = "<group>"; };
+		BB1000000000000000000002 /* ProcessNetworkPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessNetworkPolicy.swift; sourceTree = "<group>"; };
+		AC1000000000000000000002 /* ActivityRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityRun.swift; sourceTree = "<group>"; };
+		AC2000000000000000000002 /* ActivitySampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySampler.swift; sourceTree = "<group>"; };
+		AC3000000000000000000002 /* ActivityArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityArchive.swift; sourceTree = "<group>"; };
+		BA8000000000000000000002 /* NetworkControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkControls.swift; sourceTree = "<group>"; };
+		AC8000000000000000000002 /* SiteFirewall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteFirewall.swift; sourceTree = "<group>"; };
+		ACB000000000000000000002 /* SitePolicyArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SitePolicyArchive.swift; sourceTree = "<group>"; };
+		AC9000000000000000000002 /* RouteHandshake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteHandshake.swift; sourceTree = "<group>"; };
+		BA3000000000000000000002 /* HTTPBodyPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPBodyPreview.swift; sourceTree = "<group>"; };
+		BA4000000000000000000002 /* LoopbackHTTPS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackHTTPS.swift; sourceTree = "<group>"; };
+		BA1000000000000000000003 /* HTTPInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPInspectorView.swift; sourceTree = "<group>"; };
+		BA5000000000000000000003 /* HTTPExchangeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPExchangeView.swift; sourceTree = "<group>"; };
+		AC4000000000000000000003 /* ActivityPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityPanel.swift; sourceTree = "<group>"; };
+		AC7000000000000000000003 /* ActivityContextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityContextView.swift; sourceTree = "<group>"; };
+		ACA000000000000000000003 /* SiteFirewallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteFirewallView.swift; sourceTree = "<group>"; };
+		ACC000000000000000000003 /* SiteProfilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteProfilesView.swift; sourceTree = "<group>"; };
+		AC5000000000000000000003 /* ActivityMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityMap.swift; sourceTree = "<group>"; };
+		BA9000000000000000000003 /* NetworkPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPanel.swift; sourceTree = "<group>"; };
 		029DF4266C9FDFFD00CF33B1 /* PortManager+CronControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PortManager+CronControl.swift"; sourceTree = "<group>"; };
 		0397B2DBB0086B28EA73306C /* portpilot */ = {isa = PBXFileReference; includeInIndex = 0; path = portpilot; sourceTree = BUILT_PRODUCTS_DIR; };
 		057B2F82640E81DB6A406249 /* TunnelInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelInspector.swift; sourceTree = "<group>"; };
@@ -130,6 +196,7 @@
 		36D13BDF79773A43F17B743D /* MainTrafficStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTrafficStrip.swift; sourceTree = "<group>"; };
 		37A6AF7BD37EF2449BE454C0 /* Palettes+Standard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Palettes+Standard.swift"; sourceTree = "<group>"; };
 		39C1B82CDCBE969D0494E605 /* ThreatDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreatDetector.swift; sourceTree = "<group>"; };
+		AC6000000000000000000002 /* ActivityRunStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityRunStore.swift; sourceTree = "<group>"; };
 		3AE5FB6FE1A412940C9079FD /* ActivityLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityLogStore.swift; sourceTree = "<group>"; };
 		3F7925D712801392988B9C16 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4538E828BD932E87FB855FE4 /* PortPilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PortPilot.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -139,6 +206,7 @@
 		588D0EFE0FBD4393233E704D /* InteractiveMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractiveMode.swift; sourceTree = "<group>"; };
 		5B1F60F6CBE190E2A0F9EB02 /* LiquidSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidSidebar.swift; sourceTree = "<group>"; };
 		64AC2C24FB81D274ADBAA08D /* menubar_icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = menubar_icon.png; sourceTree = "<group>"; };
+		BA7000000000000000000002 /* portpilot-dev.cjs */ = {isa = PBXFileReference; lastKnownFileType = text; path = portpilot-dev.cjs; sourceTree = "<group>"; };
 		6521C0289F50D4452A56A784 /* LiveMetricsHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveMetricsHistory.swift; sourceTree = "<group>"; };
 		6D00CC9727B2DEBDF517DEF8 /* PortPilot.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PortPilot.entitlements; sourceTree = "<group>"; };
 		73849239FC92C331256E34F8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -218,6 +286,14 @@
 				AC0000000000000000000005 /* DesignWorkspace.swift */,
 				AD0000000000000000000005 /* ProcessQuickActions.swift */,
 				AD0000000000000000000003 /* PacketCaptureView.swift */,
+				BA1000000000000000000003 /* HTTPInspectorView.swift */,
+				BA5000000000000000000003 /* HTTPExchangeView.swift */,
+				AC4000000000000000000003 /* ActivityPanel.swift */,
+				AC7000000000000000000003 /* ActivityContextView.swift */,
+				ACA000000000000000000003 /* SiteFirewallView.swift */,
+				ACC000000000000000000003 /* SiteProfilesView.swift */,
+				AC5000000000000000000003 /* ActivityMap.swift */,
+				BA9000000000000000000003 /* NetworkPanel.swift */,
 				AC0000000000000000000003 /* Brand.swift */,
 				306E20A02CAD6507A9EABC0D /* AppSettings.swift */,
 				3F7925D712801392988B9C16 /* Assets.xcassets */,
@@ -230,6 +306,7 @@
 				774B16A739CCA03682C7791E /* LogsPanel.swift */,
 				8A861967EF449E3C64C56EE0 /* MainWindowToolbar.swift */,
 				64AC2C24FB81D274ADBAA08D /* menubar_icon.png */,
+				BA7000000000000000000002 /* portpilot-dev.cjs */,
 				8E705010BB6BCC26217B8BE0 /* MenuBarController.swift */,
 				C68EEF04685F26D7B72F0F51 /* MenuBarDropdownView.swift */,
 				AFE340AE1CEDD083FE340742 /* MenuBarPanel.swift */,
@@ -299,6 +376,22 @@
 				AB0000000000000000000011 /* ProcessSafety.swift */,
 				AB0000000000000000000021 /* ProductPresentation.swift */,
 				27629EA5FE623F463B619EAB /* TCPProxyManager.swift */,
+				BA1000000000000000000001 /* HTTPInspection.swift */,
+				BA1000000000000000000002 /* HTTP1Observer.swift */,
+				BA2000000000000000000002 /* HTTPMessageDetail.swift */,
+				BA6000000000000000000002 /* ServiceHTTPSource.swift */,
+				BB3000000000000000000002 /* ProxyCIDR.swift */,
+				BB2000000000000000000002 /* NetworkMCP.swift */,
+				BB1000000000000000000002 /* ProcessNetworkPolicy.swift */,
+				AC1000000000000000000002 /* ActivityRun.swift */,
+				AC2000000000000000000002 /* ActivitySampler.swift */,
+				AC3000000000000000000002 /* ActivityArchive.swift */,
+				BA8000000000000000000002 /* NetworkControls.swift */,
+				AC8000000000000000000002 /* SiteFirewall.swift */,
+				ACB000000000000000000002 /* SitePolicyArchive.swift */,
+				AC9000000000000000000002 /* RouteHandshake.swift */,
+				BA3000000000000000000002 /* HTTPBodyPreview.swift */,
+				BA4000000000000000000002 /* LoopbackHTTPS.swift */,
 				39C1B82CDCBE969D0494E605 /* ThreatDetector.swift */,
 				92D1BF971D28AA88F6864578 /* ThreatHistoryStore.swift */,
 				82163F08B3D93E505C53CA37 /* ThreatModels.swift */,
@@ -349,6 +442,7 @@
 		F5C9E25E96FD666260DD744D /* Stores */ = {
 			isa = PBXGroup;
 			children = (
+				AC6000000000000000000002 /* ActivityRunStore.swift */,
 				3AE5FB6FE1A412940C9079FD /* ActivityLogStore.swift */,
 				13BC97BB25FC01A457B34DBF /* CronjobController.swift */,
 				BC3DF854B1CC1AC689F277AA /* PortGuardStore.swift */,
@@ -446,6 +540,7 @@
 			files = (
 				9B0A28A18BA8D2DE42700994 /* Assets.xcassets in Resources */,
 				DF5E4A8F751D7C40856D8F17 /* menubar_icon.png in Resources */,
+				BA7000000000000000000001 /* portpilot-dev.cjs in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -478,6 +573,22 @@
 				AB0000000000000000000012 /* ProcessSafety.swift in Sources */,
 				AB0000000000000000000022 /* ProductPresentation.swift in Sources */,
 				36BBA1CD6F505249CD1D6184 /* TCPProxyManager.swift in Sources */,
+				BA1000000000000000000004 /* HTTPInspection.swift in Sources */,
+				BA1000000000000000000005 /* HTTP1Observer.swift in Sources */,
+				BA2000000000000000000005 /* HTTPMessageDetail.swift in Sources */,
+				BA6000000000000000000005 /* ServiceHTTPSource.swift in Sources */,
+				BB3000000000000000000005 /* ProxyCIDR.swift in Sources */,
+				BB2000000000000000000005 /* NetworkMCP.swift in Sources */,
+				BB1000000000000000000005 /* ProcessNetworkPolicy.swift in Sources */,
+				AC1000000000000000000005 /* ActivityRun.swift in Sources */,
+				AC2000000000000000000005 /* ActivitySampler.swift in Sources */,
+				AC3000000000000000000005 /* ActivityArchive.swift in Sources */,
+				BA8000000000000000000005 /* NetworkControls.swift in Sources */,
+				AC8000000000000000000005 /* SiteFirewall.swift in Sources */,
+				ACB000000000000000000005 /* SitePolicyArchive.swift in Sources */,
+				AC9000000000000000000005 /* RouteHandshake.swift in Sources */,
+				BA3000000000000000000005 /* HTTPBodyPreview.swift in Sources */,
+				BA4000000000000000000005 /* LoopbackHTTPS.swift in Sources */,
 				7870D1CB430C1A4B217AB4A8 /* ThreatDetector.swift in Sources */,
 				F59A1629F1EEBDFD4568A88C /* ThreatHistoryStore.swift in Sources */,
 				8CBA3EC1D0FEC1BFB197A43C /* ThreatModels.swift in Sources */,
@@ -494,6 +605,7 @@
 				AC0000000000000000000006 /* DesignWorkspace.swift in Sources */,
 				AC0000000000000000000004 /* Brand.swift in Sources */,
 				AC0000000000000000000002 /* InterfaceDirection.swift in Sources */,
+				AC6000000000000000000001 /* ActivityRunStore.swift in Sources */,
 				EEEB821FFD7DF066A9B2C9F1 /* ActivityLogStore.swift in Sources */,
 				05310515E4BC93003B3D650C /* AlertState.swift in Sources */,
 				E2851162D6E2FE56F6B01127 /* AppSettings.swift in Sources */,
@@ -550,6 +662,30 @@
 				B6056CDF3AC5F27F7445D59E /* SettingsView.swift in Sources */,
 				F35FDFC0E038FFECFB4BFB2C /* Sparkline.swift in Sources */,
 				B897DFA2984AFA8DA0EF4370 /* TCPProxyManager.swift in Sources */,
+				BA1000000000000000000006 /* HTTPInspection.swift in Sources */,
+				BA1000000000000000000007 /* HTTP1Observer.swift in Sources */,
+				BA2000000000000000000007 /* HTTPMessageDetail.swift in Sources */,
+				BA6000000000000000000007 /* ServiceHTTPSource.swift in Sources */,
+				BB3000000000000000000007 /* ProxyCIDR.swift in Sources */,
+				BB2000000000000000000007 /* NetworkMCP.swift in Sources */,
+				BB1000000000000000000007 /* ProcessNetworkPolicy.swift in Sources */,
+				AC1000000000000000000007 /* ActivityRun.swift in Sources */,
+				AC2000000000000000000007 /* ActivitySampler.swift in Sources */,
+				AC3000000000000000000007 /* ActivityArchive.swift in Sources */,
+				BA8000000000000000000007 /* NetworkControls.swift in Sources */,
+				AC8000000000000000000007 /* SiteFirewall.swift in Sources */,
+				ACB000000000000000000007 /* SitePolicyArchive.swift in Sources */,
+				AC9000000000000000000007 /* RouteHandshake.swift in Sources */,
+				BA3000000000000000000007 /* HTTPBodyPreview.swift in Sources */,
+				BA4000000000000000000007 /* LoopbackHTTPS.swift in Sources */,
+				BA1000000000000000000008 /* HTTPInspectorView.swift in Sources */,
+				BA5000000000000000000008 /* HTTPExchangeView.swift in Sources */,
+				AC4000000000000000000008 /* ActivityPanel.swift in Sources */,
+				AC7000000000000000000008 /* ActivityContextView.swift in Sources */,
+				ACA000000000000000000008 /* SiteFirewallView.swift in Sources */,
+				ACC000000000000000000008 /* SiteProfilesView.swift in Sources */,
+				AC5000000000000000000008 /* ActivityMap.swift in Sources */,
+				BA9000000000000000000008 /* NetworkPanel.swift in Sources */,
 				8C3BCB5E2BDD443952126871 /* Theme.swift in Sources */,
 				E1B9459CF5A0F9DA25B3B237 /* ThemeColorPair.swift in Sources */,
 				A6E31A0536890687E7989409 /* ThemePalette.swift in Sources */,

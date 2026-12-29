@@ -8,6 +8,7 @@ struct ConfigurationPanel: View {
 
     @State private var isExpanded = true
     @State private var connectionName = ""
+    @State private var networkListener: ProxySession?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -421,7 +422,10 @@ struct ConfigurationPanel: View {
         ConfigSection(title: "Quick Proxy") {
             VStack(alignment: .leading, spacing: 10) {
                 // Show active proxy for this port if any
-                let activeProxy = viewModel.proxySessions.first { $0.listenPort == port.port || $0.targetPort == port.port }
+                let activeProxy = viewModel.proxySessions.first {
+                    ($0.inspection == .off || port.protocolName.lowercased() == "tcp")
+                        && ($0.listenPort == port.port || $0.targetPort == port.port)
+                }
 
                 if let proxy = activeProxy {
                     // Active proxy info
@@ -429,7 +433,7 @@ struct ConfigurationPanel: View {
                         Circle()
                             .fill(proxy.isActive ? Theme.Status.success : .secondary)
                             .frame(width: Theme.Size.statusDotLarge, height: Theme.Size.statusDotLarge)
-                        Text("\(proxy.isActive ? "Proxying" : "Starting") :\(String(proxy.listenPort)) \u{2192} \(proxy.targetHost):\(String(proxy.targetPort))")
+                        Text("\(proxy.isActive ? "Listening" : "Starting") :\(String(proxy.listenPort)) \u{2192} \(proxy.targetHost):\(String(proxy.targetPort))")
                             .font(appSettings.appMonoFont(size: 11))
                             .foregroundColor(.primary)
                         Spacer()
@@ -454,14 +458,26 @@ struct ConfigurationPanel: View {
                             )
                     )
 
+                    Button("Connections and policies…") { networkListener = proxy }
+                        .sheet(item: $networkListener) { item in
+                            NetworkPanel(viewModel: viewModel, listener: item.id)
+                        }
                     if proxy.bytesForwarded > 0 {
                         Text("Forwarded: \(ByteCountFormatter.string(fromByteCount: Int64(proxy.bytesForwarded), countStyle: .memory))")
                             .font(appSettings.appFont(size: 10))
                             .foregroundColor(.secondary)
                     }
+                    if proxy.inspection != .off {
+                        HTTPInspectionControls(session: proxy, viewModel: viewModel)
+                            .id(proxy.id)
+                    }
                 } else {
-                    // Create proxy form
-                    ProxyCreateForm(sourcePort: port.port, viewModel: viewModel)
+                    if port.protocolName.lowercased() == "tcp" {
+                        QuickProxyOptions(targetPort: port.port, viewModel: viewModel)
+                            .id(port.id)
+                    } else {
+                        ProxyCreateForm(sourcePort: port.port, viewModel: viewModel)
+                    }
                 }
             }
         }

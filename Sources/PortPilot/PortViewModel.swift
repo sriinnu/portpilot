@@ -186,6 +186,7 @@ class PortViewModel: ObservableObject {
 
     // Logs — owned by the activity store; `logs` forwards for existing call sites.
     let activityLog = ActivityLogStore()
+    let activityRuns = ActivityRunStore()
     var logs: [LogEntry] { activityLog.entries }
 
     // Proxy sessions
@@ -488,7 +489,8 @@ class PortViewModel: ObservableObject {
                     message: "\(process.command) bound :\(process.port)",
                     level: .success,
                     port: process.port,
-                    event: .bound
+                    event: .bound,
+                    listener: .init(transport: process.protocolName, pid: process.pid)
                 )
             }
         }
@@ -499,7 +501,8 @@ class PortViewModel: ObservableObject {
                     message: "\(process.command) released :\(process.port)",
                     level: .info,
                     port: process.port,
-                    event: .freed
+                    event: .freed,
+                    listener: .init(transport: process.protocolName, pid: process.pid)
                 )
             }
         }
@@ -980,8 +983,9 @@ class PortViewModel: ObservableObject {
 
     // MARK: - Log Management
 
-    func addLog(source: String, message: String, level: LogEntry.LogLevel, port: Int? = nil, event: LogEntry.LogEvent? = nil) {
-        activityLog.add(source: source, message: message, level: level, port: port, event: event)
+    func addLog(source: String, message: String, level: LogEntry.LogLevel, port: Int? = nil,
+                event: LogEntry.LogEvent? = nil, listener: LogEntry.Listener? = nil) {
+        activityLog.add(source: source, message: message, level: level, port: port, event: event, listener: listener)
     }
 
     func logsForPort(_ port: Int) -> [LogEntry] {
@@ -1156,14 +1160,17 @@ class PortViewModel: ObservableObject {
         listenPort: Int,
         targetHost: String,
         targetPort: Int,
-        accessPolicy: ProxyAccessPolicy = .loopback
+        accessPolicy: ProxyAccessPolicy = .loopback,
+        inspection: HTTPInspectionMode = .off, transport: InspectionTransport = .plain,
+        targetCertificate: LocalServiceCertificate? = nil
     ) {
         do {
             let session = try TCPProxyManager.shared.startProxy(
                 listenPort: listenPort,
                 targetHost: targetHost,
                 targetPort: targetPort,
-                accessPolicy: accessPolicy
+                accessPolicy: accessPolicy,
+                inspection: inspection, transport: transport, targetCertificate: targetCertificate
             )
             proxySessions.append(session)
             addLog(source: "proxy", message: "Starting proxy :\(listenPort) → \(targetHost):\(targetPort) [\(accessPolicy.displayName)]", level: .info, port: listenPort)
@@ -1204,6 +1211,7 @@ class PortViewModel: ObservableObject {
         }
         TCPProxyManager.shared.onError = { [weak self] _, error in
             DispatchQueue.main.async {
+                self?.raiseError(error)
                 self?.addLog(source: "proxy", message: error, level: .error)
             }
         }

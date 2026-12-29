@@ -55,6 +55,7 @@ struct TimelinePanel: View {
 
             Spacer()
 
+            ActivityButton(store: viewModel.activityRuns)
             if selectedPort != nil {
                 Toggle("This port", isOn: $filterToSelected)
                     .toggleStyle(.checkbox)

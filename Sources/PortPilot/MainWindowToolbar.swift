@@ -5,6 +5,7 @@ private let toolbarSelectionSpring = Animation.spring(response: 0.28, dampingFra
 // MARK: - Main Window Toolbar
 struct MainWindowToolbar: View {
     @ObservedObject private var appSettings = AppSettings.shared
+    @State private var showNetwork = false
 
     @Binding var searchText: String
     @ObservedObject var viewModel: PortViewModel
@@ -33,6 +34,17 @@ struct MainWindowToolbar: View {
             }
             .buttonStyle(.borderless)
             .help("Refresh ports")
+
+            Button { showNetwork = true } label: {
+                Label("Network", systemImage: "point.3.connected.trianglepath.dotted")
+            }
+            .buttonStyle(.borderless)
+            .help("Manage connections, policies, events and agent routes")
+            .sheet(isPresented: $showNetwork) { NetworkPanel(viewModel: viewModel) }
+
+            ActivityButton(store: viewModel.activityRuns)
+                .buttonStyle(.borderless)
+                .labelStyle(.iconOnly)
 
             if selectedMainTab == .ports {
                 ToolbarPortSummary(portCount: portCount, totalCount: totalCount)

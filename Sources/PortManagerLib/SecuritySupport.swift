@@ -93,6 +93,59 @@ enum SecureFilePermissions {
     }
 }
 
+#if os(macOS)
+/// Bounded, owner-only JSON archives share the same lock and replacement protocol.
+struct PrivateArchiveFile: Sendable {
+    private let file: URL
+    private let owned: Bool
+    private let maxBytes: Int
+
+    init(_ name: String, directory: URL?, maxBytes: Int) {
+        let root = directory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".portpilot")
+        file = root.appendingPathComponent(name + ".json")
+        owned = directory == nil
+        self.maxBytes = maxBytes
+    }
+
+    private func checkRoot() throws {
+        var info = stat()
+        if lstat(file.deletingLastPathComponent().path, &info) == 0 {
+            guard info.st_mode & S_IFMT == S_IFDIR, info.st_uid == geteuid() else { throw CocoaError(.fileReadNoPermission) }
+        } else if errno != ENOENT { throw CocoaError(.fileReadUnknown) }
+    }
+
+    func read() throws -> Data? {
+        try checkRoot()
+        let fd = open(file.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else {
+            if errno == ENOENT { return nil }
+            throw CocoaError(.fileReadUnknown)
+        }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_uid == geteuid(), info.st_mode & S_IFMT == S_IFREG,
+              info.st_nlink == 1, info.st_mode & 0o077 == 0, info.st_size <= maxBytes,
+              let data = try handle.read(upToCount: maxBytes + 1), data.count == info.st_size else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return data
+    }
+
+    func replace(_ encode: () throws -> Data) throws {
+        let root = file.deletingLastPathComponent()
+        try checkRoot()
+        try SecureFilePermissions.ensurePrivateDirectory(root, secureExisting: owned)
+        let name = file.deletingPathExtension().lastPathComponent
+        try FileTransactionLock.withExclusiveLock(at: root.appendingPathComponent(".\(name).lock")) {
+            let data = try encode()
+            guard data.count <= maxBytes else { throw CocoaError(.fileWriteOutOfSpace) }
+            try SecureFilePermissions.writePrivateData(data, to: file, secureExistingDirectory: owned)
+        }
+    }
+}
+#endif
+
 /// Retains at most `limit` bytes while continuing to drain a child process.
 /// This prevents a noisy command from deadlocking on a full pipe without
 /// letting its output grow PortPilot's memory without bound.

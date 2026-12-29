@@ -1098,9 +1098,52 @@ extension PortKiller {
 // MARK: - Main Command
 @main
 struct PortKiller: ParsableCommand {
+    #if os(macOS)
+    struct NetworkServer: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "network-mcp",
+            abstract: "Read a temporary PortPilot listener summary over MCP stdio.")
+        @Option(help: "The share ID shown by PortPilot in Network.") var grant: String
+
+        mutating func run() throws {
+            guard let id = UUID(uuidString: grant) else { throw ValidationError("Expected a PortPilot share UUID.") }
+            var server = NetworkMCP(grant: id)
+            try server.run()
+        }
+    }
+
+    struct Activity: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "activity",
+            abstract: "Read aggregate JSON for saved activity runs. Omit options to list all summaries.")
+        @Option(name: .customLong("run"), help: "Saved recording UUID.") var recording: String?
+        @Option(help: "Reference UUID to compare with --run.") var compare: String?
+        @Flag(help: "Include user-supplied session IDs for one linked --run. Cannot be combined with --compare.")
+        var linked = false
+
+        mutating func run() throws {
+            func uuid(_ value: String) throws -> UUID {
+                guard let id = UUID(uuidString: value) else { throw ValidationError("Expected a run UUID.") }
+                return id
+            }
+            if linked {
+                guard let recording, compare == nil else {
+                    throw ValidationError("--linked requires one --run and cannot be used with --compare.")
+                }
+                print(try ActivityArchive().linkedSummary(run: uuid(recording)))
+                return
+            }
+            if compare != nil && recording == nil { throw ValidationError("--compare requires --run.") }
+            print(try ActivityArchive().summary(run: recording.map(uuid), comparing: compare.map(uuid)))
+        }
+    }
+
+    static let networkCommands: [ParsableCommand.Type] = [NetworkServer.self, Activity.self]
+    #else
+    static let networkCommands: [ParsableCommand.Type] = []
+    #endif
+
     static let configuration = CommandConfiguration(
         abstract: "A tiny CLI for viewing and clearing ports in use by running processes.",
-        subcommands: [List.self, Launchd.self, Kill.self, Pause.self, Resume.self, Interactive.self, KillAll.self, PID.self, PIDs.self, Find.self, Docker.self, ProgramPids.self, ProgramKill.self, Proxy.self, TUI.self, Cronjobs.self, Connections.self, BlocklistCommand.self],
+        subcommands: [List.self, Launchd.self, Kill.self, Pause.self, Resume.self, Interactive.self, KillAll.self, PID.self, PIDs.self, Find.self, Docker.self, ProgramPids.self, ProgramKill.self, Proxy.self, TUI.self, Cronjobs.self, Connections.self, BlocklistCommand.self] + networkCommands,
         defaultSubcommand: List.self
     )
 }

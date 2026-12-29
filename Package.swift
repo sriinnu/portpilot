@@ -68,3 +68,14 @@ let package = Package(
         ),
     ]
 )
+
+#if os(macOS)
+// Exercise the provider's control channel without starting an extension or a Mach service.
+package.targets.append(.testTarget(
+    name: "NetworkFilterTests",
+    dependencies: ["PortManagerLib"],
+    path: "NetworkFilter",
+    exclude: ["Info.plist", "main.swift", "FilterControls.swift"],
+    linkerSettings: [.linkedLibrary("bsm")]
+))
+#endif

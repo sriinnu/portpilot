@@ -13,7 +13,7 @@ security-parity promise.
 PortPilot inventories local OS state, highlights behavioral signals, and offers
 explicit control actions. Those actions run with the current user's authority.
 It is not an antivirus, endpoint security replacement, full protocol/payload inspector,
-firewall, privileged service manager, or authenticated remote-administration API.
+system-wide firewall, privileged service manager, or authenticated remote-administration API.
 Keep existing OS, firewall, and endpoint protections enabled.
 
 Scheduled launch agents from `~/Library/LaunchAgents` are listed read-only. PortPilot
@@ -26,6 +26,21 @@ numeric endpoint/protocol summaries without payload display or capture files.
 A port filter is not process attribution; other processes and transit traffic
 can match. The threat detector still uses periodic connection snapshots rather
 than these manually requested packet observations.
+
+For owned Node development servers, the bundled adapter can report incoming
+HTTP/1 after TLS over a local Unix socket. Clients keep the service URL and
+certificate. The adapter is opt-in and other processes under that account
+can also subscribe. The app verifies the selected process and socket peer.
+Closing the direct view ends that subscription and discards its history.
+
+The macOS app can also inspect HTTP/1 on a dedicated,
+user-started Quick Proxy on IPv4 loopback. Inspection is off by default. An
+explicit HTTPS endpoint uses a temporary server identity and one fixed local
+target. It leaves system proxy and certificate settings unchanged. History
+contains at most 200 summaries. Full URLs, headers and bounded body prefixes
+require separate opt-in and stay in memory. Use test data. Redaction cannot
+recognize every secret. Time correlation with listener changes cannot
+establish which process served a request. See [HTTP inspection](docs/HTTP_INSPECTION.md).
 
 | Boundary | What crosses it | Required precaution |
 | --- | --- | --- |
@@ -92,6 +107,25 @@ data-idle timeout. They reduce resource pressure, not all denial-of-service risk
 CLI `portpilot proxy` instead launches OpenSSH SOCKS; its authentication, binding,
 and lifetime depend on OpenSSH/config and do not inherit Quick Proxy's controls.
 
+The [Network panel](docs/NETWORK_CONTROLS.md) enforces pauses, disconnections
+and source denials on PortPilot listeners. It can launch proxy-aware clients
+through a trusted local gateway. Its site firewall can refuse named tunnels
+on a selected agent route. Direct connections, DNS and UDP can bypass that
+route. The user can save named allowlists or block rules and explicitly
+apply a copy. Editing a saved profile leaves active rules unchanged.
+Temporary exceptions and optional decision history stay in memory.
+A temporary same-user MCP share exposes only one listener's
+counts, policy and recent event types. An MCP host can transmit these results.
+
+The optional filter configuration embeds an OS-managed Network Extension.
+After provisioning and explicit approval it can apply time-limited rules to
+eligible new outbound flows of selected same-user processes. Separate
+account and running-process site rules can check the hostname on new
+outbound sockets when macOS supplies one. A process exception cannot
+override an account block. Unnamed flows skip the site check. Its control
+channel checks signing identity. It requests no packet contents. Ordinary
+app and CLI builds retain their existing privileges and have no such filter.
+
 ## Cron and sensitive data
 
 Run Now executes the saved command through `/bin/sh -c`, unsandboxed, as the
@@ -108,6 +142,16 @@ serialize PortPilot writers and compare a second read before installation.
 An independent editor can still race after that comparison because `crontab`
 offers no atomic compare-and-swap. Concurrent alert-list edits use a private
 shared transaction lock as well as atomic file replacement.
+
+The optional [activity recorder](docs/ACTIVITY_RUNS.md) samples visible Mac
+sockets separately from threat monitoring. A named run is an observation
+window. It cannot establish which task initiated a connection or grant any
+authority over a process. Only explicit saves write its detailed history to
+`~/.portpilot/activity-runs.json`. An optional manual link stores a Rekha
+session UUID or Chitragupta task and lane IDs alongside one saved recording.
+Ordinary reports contain aggregate counts, times, status and run identifiers.
+Only an explicit single-run linked report includes the supplied IDs. The
+link carries no authority and enables no cross-app control or automatic sharing.
 
 The alert list and capped threat history live under `~/.portpilot`; cron run
 history lives in user Application Support/PortPilot. History may contain process

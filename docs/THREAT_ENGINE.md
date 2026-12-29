@@ -5,9 +5,21 @@ learning baseline, notifying for novel signals. Findings are investigation
 prompts, not malware verdicts or proof of an attack. No findings is not proof
 of safety; keep existing firewall and endpoint protections enabled.
 
+Threat findings never activate [Network controls](NETWORK_CONTROLS.md).
+Those actions require an operator to select a listener, or a process or
+account in the optional filter build. Site firewall rules are separate from
+the alert list. An alert-list match never changes a route or closes a connection.
+Saved profiles, temporary exceptions and in-memory policy decisions do
+not feed the learning baseline or trigger automatic enforcement.
+
 Operator precautions: [mission.md](../mission.md). Contributor invariants:
 [AGENTS.md](../AGENTS.md). In the app, open **Settings → Security FAQ** or the
 **Security FAQ** button in Security Center. The FAQ is local, read-only help.
+
+[HTTP inspection](HTTP_INSPECTION.md) is an opt-in diagnostic for development
+servers and Quick Proxy. Its HTTP and HTTPS records, headers and bodies never feed the
+behavioral baseline or change alert-list or Guard decisions. The proxy's
+sockets may appear in ordinary operating-system connection snapshots.
 
 ## The one idea
 

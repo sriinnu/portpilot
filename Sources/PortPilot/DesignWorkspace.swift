@@ -12,6 +12,7 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
     @ViewBuilder let inspector: () -> Inspector
     @ViewBuilder let schedules: () -> Schedules
     @State private var showInspector = false
+    @State private var requestsFor: PortProcess?
     @State private var orbitList = false
     @State private var shellInput = ""
     @State private var shellReceipt = "Type help. This prompt navigates PortPilot; it does not execute system commands."
@@ -54,6 +55,9 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
         .font(interfaceFont(size: 12))
         .background(Theme.Surface.windowBackground)
         .tint(Theme.paletteAccent)
+        .sheet(item: $requestsFor) { process in
+            PortRequestsView(process: process, viewModel: viewModel)
+        }
         .sheet(isPresented: $showInspector) {
             VStack(spacing: 0) {
                 HStack { PortPilotIdentity(); Spacer(); Button("Done") { showInspector = false }.keyboardShortcut(.cancelAction) }.padding()
@@ -137,6 +141,7 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
                 HStack {
                     Text("\(port.command) · PID \(String(port.pid))").font(interfaceFont(size: 11)).lineLimit(1)
                     Spacer()
+                    requestsButton(port)
                     ProcessQuickActions(port: port, viewModel: viewModel)
                 }.padding(.horizontal, 24).padding(.vertical, 10)
             }
@@ -233,29 +238,43 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
         .background(Theme.Surface.controlBackground)
     }
 
-    private func listenerRow(_ port: PortProcess) -> some View {
-        Button { viewModel.selectedPort = port } label: {
-            HStack(spacing: 12) {
-                Text(port.isUnixSocket ? "UNIX" : ":\(port.port)").font(interfaceFont(size: 12, weight: .semibold, design: .monospaced)).frame(width: 80, alignment: .leading)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(port.command).font(interfaceFont(size: 12, weight: .medium)).lineLimit(1)
-                    Text(port.protocolName.uppercased() + (port.isStopped ? " · FROZEN" : "") + (port.framework.map { " · \($0)" } ?? ""))
-                        .font(interfaceFont(size: 9, design: .monospaced)).foregroundStyle(port.isStopped ? Theme.Status.warning : .secondary)
-                }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 4) { Text("\(port.pid)").font(interfaceFont(size: 10, design: .monospaced)); Text(port.user).font(interfaceFont(size: 9)).foregroundStyle(.secondary) }
-            }
-            .padding(.horizontal, 12).padding(.vertical, direction == .relay ? 9 : 13)
-            .contentShape(Rectangle())
-            .background(viewModel.selectedPort?.id == port.id ? Theme.paletteAccent.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: direction.radius))
+    @ViewBuilder private func requestsButton(_ port: PortProcess) -> some View {
+        if port.protocolName.lowercased() == "tcp" {
+            Button { requestsFor = port } label: { Label("Requests", systemImage: "list.bullet.rectangle") }
+                .accessibilityLabel("View HTTP requests on port \(port.port)")
+                .help("View incoming HTTP and HTTPS from a development server or Quick Proxy")
         }
-        .buttonStyle(.plain).accessibilityLabel("Inspect \(port.command), \(port.protocolName), port \(port.port), PID \(port.pid)")
-        .accessibilityAddTraits(viewModel.selectedPort?.id == port.id ? .isSelected : [])
+    }
+
+    private func listenerRow(_ port: PortProcess) -> some View {
+        HStack(spacing: 4) {
+            Button { viewModel.selectedPort = port } label: {
+                HStack(spacing: 12) {
+                    Text(port.isUnixSocket ? "UNIX" : ":\(port.port)").font(interfaceFont(size: 12, weight: .semibold, design: .monospaced)).frame(width: 80, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(port.command).font(interfaceFont(size: 12, weight: .medium)).lineLimit(1)
+                        Text(port.protocolName.uppercased() + (port.isStopped ? " · FROZEN" : "") + (port.framework.map { " · \($0)" } ?? ""))
+                            .font(interfaceFont(size: 9, design: .monospaced)).foregroundStyle(port.isStopped ? Theme.Status.warning : .secondary)
+                    }
+                    Spacer(minLength: 4)
+                    VStack(alignment: .trailing, spacing: 4) { Text("\(port.pid)").font(interfaceFont(size: 10, design: .monospaced)); Text(port.user).font(interfaceFont(size: 9)).foregroundStyle(.secondary) }
+                }
+                .padding(.horizontal, 12).padding(.vertical, direction == .relay ? 9 : 13)
+                .contentShape(Rectangle())
+                .background(viewModel.selectedPort?.id == port.id ? Theme.paletteAccent.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: direction.radius))
+            }
+            .buttonStyle(.plain).accessibilityLabel("Inspect \(port.command), \(port.protocolName), port \(port.port), PID \(port.pid)")
+            .accessibilityAddTraits(viewModel.selectedPort?.id == port.id ? .isSelected : [])
+            requestsButton(port).labelStyle(.iconOnly).buttonStyle(.borderless).padding(.trailing, 6)
+        }
         .contextMenu { processMenu(port) }
     }
 
     @ViewBuilder private func processMenu(_ port: PortProcess) -> some View {
         Button("Inspect") { viewModel.selectedPort = port; showInspector = true }
+        if port.protocolName.lowercased() == "tcp" {
+            Button("View requests…") { requestsFor = port }
+        }
         Button(port.isStopped ? "Resume process" : "Freeze process") { onPauseResume(port) }
         Button("Stop process…", role: .destructive) { onKill(port) }
         Button(viewModel.isFavorite(port: port.port) ? "Remove favorite" : "Favorite port") { viewModel.toggleFavorite(port: port.port) }
