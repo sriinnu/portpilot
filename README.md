@@ -145,6 +145,10 @@ deny a source IP or subnet, or block the whole listener. **Events** shows
 the latest 256 events and links a TCP connection to its captured HTTP requests.
 The existing alert list continues to flag observations only.
 
+If a connection disappears or shows the wrong process, use the
+[short bug report template](docs/TROUBLESHOOTING.md#report-a-connection-problem)
+for the Mac app or `portpilot connections`. A full network dump is unnecessary.
+
 **New agent route** opens separate Terminal sessions through existing local
 HTTP CONNECT or SOCKS5 gateways. Only proxy-aware clients use the route.
 PortPilot does not supply VPN exits or verify geography. A separate, optional
