@@ -40,6 +40,7 @@ struct SystemSiteControls: View {
             HStack {
                 if client.connected {
                     Button("\(target)…") { query = ""; choosing = true }.lineLimit(1).help(target)
+                        .accessibilityLabel("Choose site policy scope").accessibilityValue(target)
                     Button("Disconnect…") { disconnecting = true }
                         .confirmationDialog("Disconnect and release all site rules?", isPresented: $disconnecting,
                                             titleVisibility: .visible) {
@@ -53,10 +54,10 @@ struct SystemSiteControls: View {
                 }
                 Text(client.status).font(.caption).foregroundStyle(.secondary)
             }.disabled(client.pending)
-            if let refusal = client.refusal { Text(refusal).foregroundStyle(.orange) }
+            if let refusal = client.refusal { NetworkNotice(message: refusal) }
             Text("Only new outbound sockets with a visible hostname are checked. Account blocks apply first. A process policy ends when that process exits. Existing connections stay open.")
             if client.connected && !client.subjectAvailable {
-                Text("This process is unavailable or has changed. Choose a running process or All my apps.").foregroundStyle(.orange)
+                NetworkNotice(message: "This process is unavailable or has changed. Choose a running process or All my apps.")
             } else if client.connected {
                 SiteRuleEditor(sites: client.sites, scope: target, route: false, pending: client.pending) {
                     client.send(site: $0)
@@ -80,16 +81,20 @@ struct SystemSiteControls: View {
                     client.selectSiteTarget(nil)
                     choosing = false
                 }.disabled(client.pending)
-                TextField("Search process name or PID", text: $query).textFieldStyle(.roundedBorder)
-                if viewModel.allConnectionsError != nil { Text("The last connection snapshot is stale.").foregroundStyle(.orange) }
-                List(ProcessRow.snapshot(viewModel, query: query, active: client.siteSubjects)) { row in
+                NetworkSearchField(label: "Process name or PID", text: $query)
+                if viewModel.allConnectionsError != nil { NetworkNotice(message: "The last connection snapshot is stale.") }
+                let rows = ProcessRow.snapshot(viewModel, query: query, active: client.siteSubjects)
+                List(rows) { row in
                     HStack {
                         Text(row.label).lineLimit(1)
                         Spacer()
                         if client.siteSubjects.contains(row.subject) { Text("Active").foregroundStyle(.secondary) }
                         Button("Choose") { client.selectSiteTarget(row.subject); choosing = false }
                             .buttonStyle(.bordered).disabled(client.pending)
+                            .accessibilityLabel("Choose \(row.label)")
                     }
+                }.overlay {
+                    if rows.isEmpty { ProcessListStatus(viewModel: viewModel, filtered: !query.isEmpty) }
                 }
             }.padding(20).frame(width: 520, height: 445)
         }
@@ -98,6 +103,23 @@ struct SystemSiteControls: View {
                 if client.connected { client.send() }
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
+        }
+    }
+}
+
+private struct ProcessListStatus: View {
+    @ObservedObject var viewModel: PortViewModel
+    let filtered: Bool
+
+    var body: some View {
+        if viewModel.isLoadingAllConnections || viewModel.isLoading {
+            ProgressView("Refreshing processes…")
+        } else if viewModel.allConnectionsError != nil {
+            Text("Connection refresh failed. Refresh in Network to retry.")
+        } else if filtered {
+            Text("No processes match this search.")
+        } else {
+            Text("No processes with a start identity in the current snapshots.")
         }
     }
 }
@@ -117,7 +139,7 @@ struct FilterControls: View {
     }
 
     private func send(_ rule: ProcessRule, to process: FilterSubject) {
-        guard scope.valid else { return }
+        guard scope.valid, viewModel.allConnectionsError == nil else { return }
         client.send(FilterCommand(subject: process, rule: rule, scope: scope))
     }
 
@@ -142,9 +164,9 @@ struct FilterControls: View {
                     } message: {
                         Text("This releases process policies and all macOS site rules. Site rules on agent routes stay active.")
                     }
-                Text(client.status).font(.caption).lineLimit(2)
+                Text(client.status).font(.callout).lineLimit(2).help(client.status)
             }.disabled(client.pending)
-            if let refusal = client.refusal { Text(refusal).font(.caption).foregroundStyle(.orange) }
+            if let refusal = client.refusal { NetworkNotice(message: refusal) }
             if !client.receipts.isEmpty {
                 ScrollView {
                     ForEach(client.receipts) { row in
@@ -157,30 +179,49 @@ struct FilterControls: View {
                             Spacer()
                             Text("\(row.held) held · \(row.dropped) dropped · \(row.overflowAllowed) overflow allowed")
                             Button("Release") { client.send(FilterCommand(subject: row.subject, rule: .allow)) }
+                                .accessibilityLabel("Release \(row.rule.rawValue) for PID \(String(row.id))")
                         }.monospacedDigit().disabled(client.pending)
                     }
                 }.frame(maxHeight: 90)
             }
             HStack {
-                TextField("Filter processes by name or PID", text: $query).textFieldStyle(.roundedBorder)
+                NetworkSearchField(label: "Process name or PID", text: $query)
                 Button("Refresh") { viewModel.refreshAllConnections(); viewModel.refreshPorts() }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(viewModel.isLoadingAllConnections || viewModel.isLoading)
             }
             HStack {
                 Text("Destination")
-                TextField("All addresses or one IP / CIDR", text: $network)
-                TextField("All ports or one port", text: $port).frame(width: 160)
+                TextField("All addresses or one IP / CIDR", text: $network).accessibilityLabel("Destination IP or CIDR")
+                TextField("All ports or one port", text: $port).frame(width: 160).accessibilityLabel("Destination port")
+                Button("Reset") { network = ""; port = "" }
+                    .disabled(network.isEmpty && port.isEmpty).accessibilityLabel("Reset destination to all IPs and ports")
             }.textFieldStyle(.roundedBorder)
-            Text(scope.valid ? "One rule per process. A scoped rule skips flows missing the required endpoint. Release a rule to change its scope." : "Use an IP or nonzero CIDR prefix and a port from 1 to 65535, or leave either field empty.")
-                .font(.caption).foregroundStyle(scope.valid ? Color.secondary : .orange)
-            if viewModel.allConnectionsError != nil { Text("Connection snapshot stale. Refresh before applying rules.").foregroundStyle(.orange) }
-            List(ProcessRow.snapshot(viewModel, query: query)) { item in
+            if scope.valid {
+                Text("One rule per process. A scoped rule skips flows missing the required endpoint. Release a rule to change its scope.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                NetworkNotice(message: "Use an IP or nonzero CIDR prefix and a port from 1 to 65535, or leave either field empty.")
+            }
+            if viewModel.allConnectionsError != nil {
+                NetworkNotice(message: "Connection snapshot stale. Refresh before applying rules. You can still release an active rule.")
+            }
+            let rows = ProcessRow.snapshot(viewModel, query: query)
+            List(rows) { item in
                 HStack {
                     Text(item.name).lineLimit(1)
                     Text("PID \(String(item.subject.pid))").foregroundStyle(.secondary)
                     Spacer()
                     Button("Pause new") { send(.pause, to: item.subject) }
+                        .accessibilityLabel("Pause new connections for \(item.label)")
+                        .accessibilityHint("Holds matching flows for up to 30 seconds.")
                     Button("Block new", role: .destructive) { send(.block, to: item.subject) }
-                }.buttonStyle(.bordered).disabled(!scope.valid || !client.connected || client.pending)
+                        .accessibilityLabel("Block new connections for \(item.label)")
+                        .accessibilityHint("Drops held and new matching flows for five minutes.")
+                }.buttonStyle(.bordered)
+                    .disabled(!scope.valid || !client.connected || client.pending || viewModel.allConnectionsError != nil)
+            }.overlay {
+                if rows.isEmpty { ProcessListStatus(viewModel: viewModel, filtered: !query.isEmpty) }
             }
         }
         .padding(22).frame(width: 740, height: 605)

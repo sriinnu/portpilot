@@ -88,7 +88,7 @@ private struct RouteSiteControls: View {
             let method = session.agentRoute?.gateway == .socks5 ? "unauthenticated SOCKS5 CONNECT" : "HTTP CONNECT"
             Text("Rules apply to new tunnels on this route. While a rule is active, clients must send a hostname using \(method). PortPilot refuses plain HTTP, IP targets and unsupported handshakes.")
                 .fixedSize(horizontal: false, vertical: true)
-            if let failure { Text(failure).foregroundStyle(.orange) }
+            if let failure { NetworkNotice(message: failure) }
             if let sites {
                 SiteRuleEditor(sites: sites, scope: "\(session.agentRoute?.name ?? "Route") · port \(String(session.listenPort))",
                                route: true, pending: false) { change in
@@ -165,7 +165,7 @@ struct SiteRuleEditor: View {
                 }
                 Button("Profiles…") { showingProfiles = true }.disabled(pending)
             }
-            Picker("Show", selection: $tab) {
+            Picker("Site policy section", selection: $tab) {
                 ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) }
             }.pickerStyle(.segmented).labelsHidden()
             switch tab {
@@ -203,8 +203,8 @@ struct SiteRuleEditor: View {
     }
 
     private var field: some View {
-        TextField("api.example.test", text: $input).textFieldStyle(.roundedBorder)
-            .accessibilityLabel("Hostname")
+        TextField("Hostname", text: $input, prompt: Text("api.example.test")).textFieldStyle(.roundedBorder)
+            .accessibilityHint("Enter a hostname without a scheme, port or path.")
     }
 
     @ViewBuilder private var preview: some View {
@@ -219,30 +219,44 @@ struct SiteRuleEditor: View {
                 Text(mode == .allow ? "Every other named destination will be blocked." : "Only matching names will be blocked.")
             }
         } else {
-            Text("Enter an ASCII or Punycode hostname without a scheme, port, path or wildcard.")
-                .foregroundStyle(input.isEmpty ? Color.secondary : .orange)
+            let hint = "Enter an ASCII or Punycode hostname without a scheme, port, path or wildcard."
+            if input.isEmpty { Text(hint).foregroundStyle(.secondary) }
+            else { NetworkNotice(message: hint) }
         }
+    }
+
+    private var ruleIssue: String? {
+        if let name, let existing = sites.rules.first(where: { $0.host == name }) {
+            return existing.subdomains ? "A rule already covers this host and its subdomains." : "An exact rule for this host already exists."
+        }
+        if sites.rules.count >= SiteFirewall.limit {
+            return "This policy has \(SiteFirewall.limit) rules. Remove a rule before adding another."
+        }
+        return nil
+    }
+
+    private func reviewRule() {
+        guard let name, !pending, ruleIssue == nil else { return }
+        let allow = mode == .allow
+        var message = name + (subdomains ? " and its subdomains." : " only.")
+        if allow { message += " All other named destinations outside the list and its temporary exceptions will be blocked." }
+        if route && !sites.active { message += " Plain HTTP, IP targets and unsupported handshakes will be refused." }
+        message += " Existing connections stay open."
+        confirmation = Confirmation(title: allow ? "Allow listed sites" : "Block site", message: message,
+            change: allow ? .allow(host: name, subdomains: subdomains) : .block(host: name, subdomains: subdomains))
     }
 
     @ViewBuilder private var ruleControls: some View {
         HStack {
-            field
+            field.onSubmit(reviewRule)
             Picker("Match", selection: $subdomains) {
                 Text("Exact host").tag(false)
                 Text("Include subdomains").tag(true)
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
-            Button(mode == .block ? "Block…" : "Allow…") {
-                guard let name else { return }
-                let allow = mode == .allow
-                var message = name + (subdomains ? " and its subdomains." : " only.")
-                if allow { message += " All other named destinations outside the list and its temporary exceptions will be blocked." }
-                if route && !sites.active { message += " Plain HTTP, IP targets and unsupported handshakes will be refused." }
-                message += " Existing connections stay open."
-                confirmation = Confirmation(title: allow ? "Allow listed sites" : "Block site", message: message,
-                    change: allow ? .allow(host: name, subdomains: subdomains) : .block(host: name, subdomains: subdomains))
-            }.disabled(pending || name == nil || sites.rules.count >= SiteFirewall.limit || sites.rules.contains { $0.host == name })
+            Button(mode == .block ? "Block…" : "Allow…", action: reviewRule)
+                .disabled(pending || name == nil || ruleIssue != nil)
         }
-        preview
+        feedback(issue: ruleIssue)
         List(sites.rules) { rule in
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -257,6 +271,8 @@ struct SiteRuleEditor: View {
                         ? "Removing \(rule.host) turns off this entire site policy and clears exceptions and history."
                         : "Remove \(rule.host) from this policy. Other rules still apply.", change: .remove(host: rule.host))
                 }.buttonStyle(.bordered).disabled(pending)
+                    .accessibilityLabel("Remove rule for \(rule.host)")
+                    .accessibilityHint("Opens a confirmation.")
             }.padding(.vertical, 3)
         }.overlay {
             if !sites.active {
@@ -268,29 +284,39 @@ struct SiteRuleEditor: View {
         }
     }
 
+    private func reviewException() {
+        let now = SiteFirewall.now
+        guard let name, sites.active, !pending,
+              sites.permits.filter({ $0.deadline > now }).count < SiteFirewall.permitLimit,
+              sites.decision(for: name, now: now).outcome == .blocked else { return }
+        confirmation = Confirmation(title: "Allow temporarily",
+            message: "Let \(name) through this policy for \(minutes) minutes. Other policies still apply. Connections opened during this window can stay open afterwards.",
+            change: .permit(host: name, minutes: minutes))
+    }
+
     @ViewBuilder private func exceptionControls(now: TimeInterval) -> some View {
         let permits = sites.permits.filter { $0.deadline > now }
+        let full = permits.count >= SiteFirewall.permitLimit
+        let blocked = name.map { sites.decision(for: $0, now: now).outcome == .blocked } == true
         HStack {
-            field
+            field.onSubmit(reviewException)
             Picker("Duration", selection: $minutes) {
                 ForEach([5, 15, 60], id: \.self) { Text("\($0) min") }
             }.frame(width: 135)
-            Button("Allow temporarily…") {
-                guard let name else { return }
-                confirmation = Confirmation(title: "Allow temporarily",
-                    message: "Let \(name) through this policy for \(minutes) minutes. Other policies still apply. Connections opened during this window can stay open afterwards.",
-                    change: .permit(host: name, minutes: minutes))
-            }.disabled(pending || !sites.active || permits.count >= SiteFirewall.permitLimit ||
-                       name.map { sites.decision(for: $0).outcome == .blocked } != true)
+            Button("Allow temporarily…", action: reviewException)
+                .disabled(pending || !sites.active || full || !blocked)
         }
-        preview
+        if !sites.active { Text("Apply a policy before adding exceptions.") }
+        else { feedback(issue: full ? "All \(SiteFirewall.permitLimit) exceptions are in use. Revoke one or wait for expiry." : nil) }
         List(permits) { permit in
             HStack {
                 Text(permit.host).font(.body.monospaced()).lineLimit(1).help(permit.host)
                 Spacer()
                 let seconds = Int(ceil(permit.deadline - now))
                 Text(String(format: "%d:%02d left", seconds / 60, seconds % 60)).monospacedDigit()
+                    .accessibilityLabel("\(seconds / 60) minutes and \(seconds % 60) seconds remaining for \(permit.host)")
                 Button("Revoke") { send(.revoke(host: permit.host)) }.buttonStyle(.bordered).disabled(pending)
+                    .accessibilityLabel("Revoke exception for \(permit.host)")
             }.padding(.vertical, 4)
         }.overlay {
             if permits.isEmpty {
@@ -300,25 +326,66 @@ struct SiteRuleEditor: View {
         }
     }
 
+    // A duplicate or full list prevents edits, but the current decision may
+    // still be affected by an exception. Keep that preview visible.
+    private func feedback(issue: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let issue { NetworkNotice(message: issue) }
+            if issue == nil || name != nil { preview }
+        }
+    }
+
     @ViewBuilder private var decisions: some View {
         Toggle("Record decisions in memory", isOn: Binding(get: { sites.recording }, set: { send(.recordDecisions($0)) }))
             .disabled(!sites.active || pending)
+            .accessibilityHint("Turning off recording clears this policy’s history.")
         Text("Keeps the latest \(SiteFirewall.historyLimit) checks with configured names only. Turning this off clears them. An allow here can still be blocked elsewhere.")
             .font(.callout).foregroundStyle(.secondary)
-        List(sites.history.reversed()) { row in
+        if sites.recording {
+            SiteDecisionList(history: sites.history)
+        } else {
+            Text(sites.active ? "Recording is off. Turn it on to see future checks." : "Apply a policy to start recording decisions.")
+                .frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct SiteDecisionList: View {
+    let history: [SiteFirewall.Decision]
+    @State private var search = SiteDecisionSearch()
+
+    var body: some View {
+        let rows = search.results(in: history)
+        VStack(spacing: 8) {
             HStack {
-                Text(row.date, format: .dateTime.hour().minute().second()).monospacedDigit().foregroundStyle(.secondary)
-                let denied = row.outcome == .blocked || row.outcome == .refused
-                Label(row.outcome.rawValue.capitalized, systemImage: denied ? "nosign" : row.outcome == .exception ? "clock" :
-                        row.outcome == .skipped ? "minus.circle" : "checkmark.circle")
-                    .frame(width: 112, alignment: .leading)
-                Text(row.rule ?? (row.outcome == .refused || row.outcome == .skipped ? "No usable name" : "No matching rule"))
-                    .font(.body.monospaced()).lineLimit(1)
+                Picker("Outcome", selection: $search.outcome) {
+                    Text("Any outcome").tag(SiteFirewall.Decision.Outcome?.none)
+                    ForEach(SiteFirewall.Decision.Outcome.allCases, id: \.self) { outcome in
+                        Text(outcome.rawValue.capitalized).tag(Optional(outcome))
+                    }
+                }.labelsHidden().fixedSize()
+                NetworkSearchField(label: "Rule or exception name", text: $search.query)
+                Text("\(rows.count) of \(history.count)").monospacedDigit()
+                    .accessibilityLabel("\(rows.count) of \(history.count) recorded decisions")
+                Button("Reset") { search = SiteDecisionSearch() }
+                    .disabled(search == SiteDecisionSearch()).accessibilityLabel("Reset decision filters")
             }
-        }.overlay {
-            if sites.history.isEmpty {
-                Text(sites.active ? "No decisions recorded" : "Apply a policy to start recording decisions.")
-                    .foregroundStyle(.secondary)
+            List(rows) { row in
+                let denied = row.outcome == .blocked || row.outcome == .refused
+                let name = row.rule ?? (row.outcome == .refused || row.outcome == .skipped ? "No usable name" : "No matching rule")
+                HStack {
+                    Text(row.date, format: .dateTime.hour().minute().second()).monospacedDigit().foregroundStyle(.secondary)
+                    Label(row.outcome.rawValue.capitalized, systemImage: denied ? "nosign" : row.outcome == .exception ? "clock" :
+                            row.outcome == .skipped ? "minus.circle" : "checkmark.circle")
+                        .frame(width: 112, alignment: .leading)
+                    Text(name).font(.body.monospaced()).lineLimit(2).help(name).textSelection(.enabled)
+                }.accessibilityElement(children: .combine)
+            }.overlay {
+                if history.isEmpty {
+                    Text("Recording is on. Waiting for the first check.")
+                } else if rows.isEmpty {
+                    Text("No recorded decisions match these filters.")
+                }
             }
         }
     }

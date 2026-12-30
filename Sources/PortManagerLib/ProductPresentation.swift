@@ -124,3 +124,68 @@ extension ProcessTerminationOutcome {
         }
     }
 }
+
+/// Filters the displayed snapshot only. Never resolves endpoints or treats a
+/// PID search as an identity check for a process action.
+struct ConnectionSearch: Equatable {
+    enum Field: String, CaseIterable {
+        case all = "All fields", pid = "PID", local = "Local port", remote = "Remote port"
+    }
+
+    var field: Field = .all
+    var query = ""
+    var alertsOnly = false
+
+    private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var validation: String? {
+        guard field != .all, !term.isEmpty else { return nil }
+        let value = term.utf8.allSatisfy { (48...57).contains($0) } ? Int(term) ?? 0 : 0
+        if field == .pid { return (1...Int(Int32.max)).contains(value) ? nil : "Enter a positive process ID." }
+        return (1...65535).contains(value) ? nil : "Enter a port from 1 to 65535."
+    }
+
+    func results(in snapshot: [EstablishedConnection]) -> [EstablishedConnection] {
+        guard validation == nil else { return [] }
+        let text = term
+        let number = Int(text)
+        return snapshot.filter { row in
+            guard !alertsOnly || row.isBlocklisted else { return false }
+            guard !text.isEmpty else { return true }
+            switch field {
+            case .all:
+                return row.processName.localizedCaseInsensitiveContains(text) || String(row.pid).contains(text)
+                    || row.localAddress.localizedCaseInsensitiveContains(text)
+                    || row.remoteAddress.localizedCaseInsensitiveContains(text)
+            case .pid: return row.pid == number
+            case .local: return Self.port(row.localAddress) == number
+            case .remote: return Self.port(row.remoteAddress) == number
+            }
+        }
+    }
+
+    // lsof prints IPv6 endpoints as [address]:port. A bare IPv6 suffix
+    // must not be interpreted as a port number.
+    private static func port(_ endpoint: String) -> Int? {
+        guard let colon = endpoint.lastIndex(of: ":"), colon != endpoint.startIndex else { return nil }
+        let host = endpoint[..<colon]
+        guard host.first == "[" ? host.last == "]" : !host.contains(":") else { return nil }
+        let suffix = endpoint[endpoint.index(after: colon)...]
+        return suffix.utf8.allSatisfy { (48...57).contains($0) } ? Int(suffix) : nil
+    }
+}
+
+/// Search the bounded, already-redacted history. Unmatched destination names
+/// are never available here, including when a parent rule matched a subdomain.
+struct SiteDecisionSearch: Equatable {
+    var query = ""
+    var outcome: SiteFirewall.Decision.Outcome?
+
+    func results(in history: [SiteFirewall.Decision]) -> [SiteFirewall.Decision] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return history.reversed().filter { row in
+            (outcome == nil || row.outcome == outcome)
+                && (term.isEmpty || row.rule?.localizedCaseInsensitiveContains(term) == true)
+        }
+    }
+}

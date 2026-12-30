@@ -19,6 +19,20 @@ it, quit the app or reach the recording limit.
 | Optional process filter | Request temporary pause or block rules for eligible new outbound socket flows after macOS approval. | Already-open sockets, unrelated processes, missing identity and TLS contents. |
 | MCP | Read a temporary listener summary over stdio. | Traffic content, process identities, raw destinations and any control action. |
 
+## Find a connection
+
+Select **Mac connections** in **Network**. Press **⌘F** to focus the search
+field. **All fields** looks for a substring in the process name, PID or either
+numeric endpoint. For example, searching for `443` can also find `8443`.
+Choose **Remote port** and enter `443` to match just that peer port.
+**Local port** and **PID** also compare exact numbers. **Alert matches**
+limits the results to observations flagged by your alert list. These filters
+only change the displayed rows. **Reset** clears all three controls.
+
+Press **⌘R** to refresh. Check the time of the last successful snapshot.
+If a refresh fails, the previous rows stay visible with a warning. A row
+can disappear between samples, and a PID can be reused.
+
 ## Manage a listener
 
 1. Start Quick Proxy for your service. A route created under **New agent
@@ -88,7 +102,8 @@ Stop each gateway separately if you started it outside PortPilot.
 3. Use **Exact host** for `metrics.example.test` alone. **Include subdomains**
    also covers `v2.metrics.example.test`. Neither selection covers
    `api.example.test` or `metrics.example.test.other.test`. Choose **Block…**
-   and confirm the scope. New connections are checked without decrypting TLS.
+   or press **Return** in the hostname field, then confirm the scope.
+   New connections are checked without decrypting TLS.
 4. Type a name to check the selected policy without contacting the site.
    The most specific match gets the count. **Remove** deletes one rule.
    Check for a broader rule if the host still matches. **Clear policy**
@@ -143,6 +158,13 @@ off. Turning it off clears the history. No decision rows or rule names are
 sent through the MCP share. An allowed decision describes only this check,
 and does not prove a connection was established.
 
+Choose an outcome to narrow the history. Press **⌘F** to search configured
+rule and exception names. If a parent rule for `example.test` matched
+`api.example.test`, search for `example.test`. The unconfigured subdomain
+is absent from the log. **Reset** restores all recorded rows, newest first,
+without changing the policy or the recording setting. A blank search includes
+checks that have no matching rule.
+
 ### What each scope covers
 
 **Agent route.** All clients using that listener share its rules. While any
@@ -177,6 +199,12 @@ is no DNS lookup, shared-IP expansion or URL inspection. Disconnecting the
 site controller, quitting the app or losing the provider clears the list
 when the provider observes the disconnect. Reconnect and verify before
 relying on a rule. Account filtering still needs signed on-device testing.
+
+In **Process policies**, use **⌘F** to find a process and **⌘R** to refresh
+the snapshots. If connection discovery failed, refresh successfully before
+pausing or blocking new flows. **Release** remains available for an existing
+rule. Resetting the destination fields clears the IP and port restrictions
+for the next rule. It leaves existing rules unchanged.
 
 ## Read-only MCP
 

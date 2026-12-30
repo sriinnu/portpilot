@@ -9,7 +9,7 @@ struct NetworkPanel: View {
     #if PORTPILOT_NETWORK_FILTER
     @State private var processPolicies = false
     #endif
-    @State private var query = ""
+    @State private var search = ConnectionSearch()
 
     init(viewModel: PortViewModel, listener: UUID? = nil) {
         self.viewModel = viewModel
@@ -69,63 +69,131 @@ struct NetworkPanel: View {
     }
 
     private func row(_ title: String, _ detail: String, icon: String, id: UUID?) -> some View {
-        Button { selected = id } label: {
+        let current = selected == id || (id == nil && !viewModel.proxySessions.contains { $0.id == selected })
+        return Button { selected = id } label: {
             HStack {
                 Image(systemName: icon).frame(width: 20)
                 VStack(alignment: .leading) {
                     Text(title).lineLimit(1).fontWeight(.medium)
                     Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
-                Spacer()
+                Spacer(minLength: 0)
+                if current { Image(systemName: "checkmark").font(.caption.bold()).accessibilityHidden(true) }
             }
             .padding(8)
-            .background(selected == id ? Color.accentColor.opacity(0.18) : Color.clear,
+            .background(current ? Color.accentColor.opacity(0.18) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
+            .accessibilityLabel(title).accessibilityValue(detail)
+            .accessibilityAddTraits(current ? .isSelected : [])
+            .help(title + " · " + detail)
     }
 
     private var macConnections: some View {
-        let results = viewModel.allConnections.filter {
-            query.isEmpty || "\($0.processName) \($0.pid) \($0.localAddress) \($0.remoteAddress)"
-                .localizedCaseInsensitiveContains(query)
+        ConnectionSnapshotView(snapshot: viewModel.allConnections,
+                               lastRefresh: viewModel.lastSuccessfulAllConnectionsRefresh,
+                               loading: viewModel.isLoadingAllConnections,
+                               failure: viewModel.allConnectionsError, search: $search) {
+            viewModel.refreshAllConnections()
+        }.onAppear {
+            if !viewModel.isLoadingAllConnections && viewModel.lastSuccessfulAllConnectionsRefresh == nil {
+                viewModel.refreshAllConnections()
+            }
         }
-        return VStack(alignment: .leading, spacing: 12) {
+    }
+}
+
+struct NetworkNotice: View {
+    let message: String
+
+    var body: some View {
+        Label {
+            Text(message).foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct NetworkSearchField: View {
+    let label: String
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button { focused = true } label: { Label("Find", systemImage: "magnifyingglass") }
+                .labelStyle(.iconOnly).buttonStyle(.borderless)
+                .keyboardShortcut("f", modifiers: .command)
+                .help("Find (⌘F)").accessibilityLabel("Find in \(label)")
+            TextField(label, text: $text).textFieldStyle(.roundedBorder)
+                .focused($focused).accessibilityLabel(label)
+        }
+    }
+}
+
+struct ConnectionSnapshotView: View {
+    let snapshot: [EstablishedConnection]
+    let lastRefresh: Date?
+    let loading: Bool
+    let failure: String?
+    @Binding var search: ConnectionSearch
+    let refresh: () -> Void
+
+    var body: some View {
+        let results = search.results(in: snapshot)
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Mac connections").font(.headline)
+                Text("Mac connections").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if viewModel.isLoadingAllConnections { ProgressView().controlSize(.small) }
-                Button("Refresh") { viewModel.refreshAllConnections() }.disabled(viewModel.isLoadingAllConnections)
+                if loading { ProgressView().controlSize(.small).accessibilityLabel("Refreshing connections") }
+                Button("Refresh", action: refresh).disabled(loading).keyboardShortcut("r", modifiers: .command)
             }
-            Text("Sampled TCP connections. Select a managed listener on the left to pause or block traffic.")
+            Text("Sampled TCP connections. An alert-list match flags a connection for review. It does not block traffic.")
                 .font(.callout).foregroundStyle(.secondary)
-            TextField("Process, PID or endpoint", text: $query).textFieldStyle(.roundedBorder)
-            if let error = viewModel.allConnectionsError {
-                Label("Refresh failed. Any results below are stale. \(error)", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange).lineLimit(3)
+            HStack {
+                Picker("Search by", selection: $search.field) {
+                    ForEach(ConnectionSearch.Field.allCases, id: \.self) { Text($0.rawValue) }
+                }.labelsHidden().fixedSize()
+                NetworkSearchField(label: search.field == .all ? "Process, PID or endpoint" : "Exact \(search.field.rawValue)",
+                                   text: $search.query)
+                Toggle("Alert matches", isOn: $search.alertsOnly).toggleStyle(.checkbox)
+                    .accessibilityLabel("Only show alert-list matches")
+                Button("Reset") { search = ConnectionSearch() }
+                    .disabled(search == ConnectionSearch()).accessibilityLabel("Reset connection filters")
             }
-            if let last = viewModel.lastSuccessfulAllConnectionsRefresh {
-                Text("\(results.count) of \(viewModel.allConnections.count) connections · last snapshot \(last.formatted())")
-                    .font(.caption).foregroundStyle(.secondary)
-                if results.isEmpty && viewModel.allConnectionsError == nil {
-                    Text(viewModel.allConnections.isEmpty ? "No established connections in this sample." : "No matches for this filter.")
-                }
-            } else {
-                Text("No successful snapshot yet.").foregroundStyle(.secondary)
+            if let error = failure {
+                NetworkNotice(message: "Refresh failed. Any results below are stale. \(error)").lineLimit(3).help(error)
+            }
+            if let problem = search.validation {
+                NetworkNotice(message: problem)
+            } else if let last = lastRefresh {
+                Text("\(results.count) of \(snapshot.count) connections · last snapshot \(last.formatted())")
+                    .font(.callout).monospacedDigit()
             }
             List(results) { connection in
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(connection.processName).lineLimit(1)
-                        Text("PID \(String(connection.pid))").font(.caption).foregroundStyle(.secondary)
+                        Text(connection.processName).lineLimit(2).help(connection.processName)
+                        Text("PID \(String(connection.pid))").font(.callout).foregroundStyle(.secondary)
                     }.frame(width: 146, alignment: .leading)
                     Text("\(connection.localAddress)  →  \(connection.remoteAddress)")
-                        .font(.caption.monospaced()).textSelection(.enabled)
+                        .font(.callout.monospaced()).textSelection(.enabled)
+                        .accessibilityLabel("Local \(connection.localAddress), remote \(connection.remoteAddress)")
+                    if connection.isBlocklisted {
+                        Spacer(minLength: 0)
+                        Label("Alert match", systemImage: "flag.fill").font(.callout).fixedSize()
+                    }
+                }.accessibilityElement(children: .combine)
+            }.overlay {
+                if results.isEmpty && failure == nil && search.validation == nil {
+                    if loading { Text("Refreshing connections…") }
+                    else if lastRefresh == nil { Text("No successful snapshot yet.") }
+                    else if snapshot.isEmpty { Text("No established connections in this sample.") }
+                    else { Text("No matches for these filters.") }
                 }
-            }
-        }.onAppear {
-            if !viewModel.isLoadingAllConnections && viewModel.lastSuccessfulAllConnectionsRefresh == nil {
-                viewModel.refreshAllConnections()
             }
         }
     }
@@ -297,27 +365,35 @@ private struct RelayPanel: View {
             Spacer()
         } else {
             List(sample.flows) { flow in
+                let target = "TCP \(flow.id.uuidString.prefix(6)) from \(flow.source)"
                 HStack {
                     if sample.policy == .paused || flow.paused {
-                        Image(systemName: "pause.circle.fill").foregroundStyle(.orange).help("Paused")
+                        Image(systemName: "pause.circle.fill").foregroundStyle(.orange)
+                            .help("Paused").accessibilityLabel("Paused")
                     } else if !flow.targetReady {
                         ProgressView().controlSize(.small).help("Connecting to target")
+                            .accessibilityLabel("Connecting to target")
                     } else {
                         Image(systemName: "arrow.left.arrow.right.circle").foregroundStyle(.secondary)
+                            .accessibilityLabel("Forwarding")
                     }
                     VStack(alignment: .leading) {
                         Text("TCP \(flow.id.uuidString.prefix(6))  ·  \(flow.source)").font(.callout.monospaced())
                         Text("↑ \(flow.toTarget) B   ↓ \(flow.toClient) B   ·   \(flow.acceptedAt.formatted(date: .omitted, time: .standard))")
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .accessibilityLabel("\(flow.toTarget) bytes to target, \(flow.toClient) bytes to client. Connected at \(flow.acceptedAt.formatted(date: .omitted, time: .standard))")
                     }
                     Spacer()
                     if session.inspection != .off {
                         Button("Requests") { requestFlow = flow.id; requests = true }
+                            .accessibilityLabel("Requests for \(target)")
                     }
                     Button(flow.paused ? "Resume" : "Pause") {
                         apply(flow.paused ? .resume(flow.id) : .pause(flow.id))
                     }.disabled(sample.policy != .forwarding)
+                        .accessibilityLabel(flow.paused ? "Resume \(target)" : "Pause \(target)")
                     Button("Disconnect", role: .destructive) { apply(.disconnect(flow.id)) }
+                        .accessibilityLabel("Disconnect \(target)")
                 }.buttonStyle(.bordered).controlSize(.small)
                     .contextMenu { denySourceButton(flow.source) }
             }
@@ -357,6 +433,7 @@ private struct RelayPanel: View {
                             Button { requestFlow = id; requests = true } label: {
                                 Image(systemName: "list.bullet.rectangle")
                             }.buttonStyle(.borderless).help("Show requests on this connection")
+                                .accessibilityLabel("Show requests for TCP \(id.uuidString.prefix(6))")
                         }
                     }
                 }.font(.callout.monospacedDigit()).textSelection(.enabled)
@@ -383,6 +460,7 @@ private struct RelayPanel: View {
                     Text(value).monospaced()
                     Spacer()
                     Button("Remove") { apply(.allowSource(value)) }.buttonStyle(.bordered)
+                        .accessibilityLabel("Remove deny rule for \(value)")
                 }
             }
         }

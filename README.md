@@ -1,6 +1,4 @@
-<p align="left"><img src="assets/brand/portpilot-wordmark.svg" width="380" alt="PortPilot"></p>
-
-# PortPilot
+# <img src="assets/brand/portpilot-app-icon.png" width="104" height="104" align="middle" alt=""> PortPilot
 
 Find the process holding a port, see who connected to it, and compare what
 changed between two runs. Use the macOS menu bar app, the `portpilot` CLI
@@ -64,10 +62,11 @@ Shell accepts `help`, `ports` / `ls`, `find <text>`, `inspect <port>`, `refresh`
 shell. Process signals, proxies, and cron execution stay in their existing
 deliberate controls. An ambiguous port requires selecting the exact process.
 
-The [app icon](assets/brand/portpilot-app-icon.png) shows three network ports
-feeding a single path through a firewall. The menu bar uses a simplified
-shield. Run `swift scripts/generate_brand.swift` on macOS to regenerate the
-icons and [README artwork](assets/brand). The
+The [Padma app icon](assets/brand/portpilot-padma.png) shows four ports
+connected to a hub and one path through a firewall. The menu bar and the
+smallest icons use a simplified lotus with three connected ports.
+Run `swift scripts/generate_brand.swift` from the repository root on macOS
+to rebuild the icons and [README artwork](assets/brand). The
 [interactive design studies](docs/design/2026-10-ui-directions/index.html)
 use sample data and never control the OS.
 
@@ -140,10 +139,13 @@ bodies in total. Unreported TLS traffic, HTTP/2 and upgraded traffic stay opaque
 ### Network controls
 
 Open **Network** in the Mac toolbar. **Mac connections** is a sampled view.
+Press **⌘F** to search, or choose **PID**, **Local port** or **Remote port**
+for an exact match. **Alert matches** shows connections flagged by the
+alert list. It does not block them. Use **⌘R** for a fresh snapshot.
+
 Choose a Quick Proxy listener to pause both directions, disconnect a client,
 deny a source IP or subnet, or block the whole listener. **Events** shows
 the latest 256 events and links a TCP connection to its captured HTTP requests.
-The existing alert list continues to flag observations only.
 
 If a connection disappears or shows the wrong process, use the
 [short bug report template](docs/TROUBLESHOOTING.md#report-a-connection-problem)
@@ -160,7 +162,9 @@ names. Match an exact host such as `metrics.example.test` or include all
 its subdomains. Use **Manage profiles** to prepare a list offline, or
 **Profiles** within a scope to review and apply one. Saved profiles never
 activate automatically. **Exceptions** allows one exact name for 5, 15 or
-60 minutes. **Decisions** can show the latest 64 checks in memory.
+60 minutes. In **Decisions**, turn on recording to review the latest 64
+checks in memory. Filter by outcome or search configured rule and exception
+names. Turning recording off clears the history.
 
 Choose an agent route to apply a policy to its proxy-aware clients.
 While any rule is active, new tunnels on that route must use HTTP CONNECT or

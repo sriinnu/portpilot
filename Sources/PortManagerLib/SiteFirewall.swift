@@ -47,7 +47,7 @@ public struct SiteFirewall: Codable, Equatable, Sendable {
     }
 
     struct Decision: Codable, Equatable, Identifiable, Sendable {
-        enum Outcome: String, Codable, Sendable { case allowed, blocked, exception, skipped, refused }
+        enum Outcome: String, Codable, Sendable, CaseIterable { case allowed, blocked, exception, skipped, refused }
         let id: UUID
         let date: Date
         let outcome: Outcome
