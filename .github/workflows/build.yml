@@ -54,7 +54,8 @@ jobs:
           path: artifacts/*
 
   build-linux:
-    runs-on: ubuntu-latest
+    # The pinned setup action cannot install Swift 6.1 on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -62,10 +63,7 @@ jobs:
       - name: Setup Swift
         uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a  # v2.4.0
         with:
-          # 5.9 has no Ubuntu 24.04 build (ubuntu-latest is 24.04) — the
-          # setup action 404s resolving it. 6.1 is the oldest line with
-          # full 24.04 support and matches the macOS job's toolchain
-          # generation; the package is tools-5.9 and builds in v5 mode.
+          # Keep the 6.1 toolchain in Swift 5 language mode on Ubuntu 24.04.
           swift-version: "6.1"
 
       - name: Run tests
