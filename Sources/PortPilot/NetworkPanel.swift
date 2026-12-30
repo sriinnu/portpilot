@@ -141,6 +141,7 @@ struct ConnectionSnapshotView: View {
     let failure: String?
     @Binding var search: ConnectionSearch
     let refresh: () -> Void
+    @State private var selectedID: EstablishedConnection.ID?
 
     var body: some View {
         let results = search.results(in: snapshot)
@@ -173,7 +174,7 @@ struct ConnectionSnapshotView: View {
                 Text("\(results.count) of \(snapshot.count) connections · last snapshot \(last.formatted())")
                     .font(.callout).monospacedDigit()
             }
-            List(results) { connection in
+            List(results, selection: $selectedID) { connection in
                 HStack {
                     VStack(alignment: .leading) {
                         Text(connection.processName).lineLimit(2).help(connection.processName)

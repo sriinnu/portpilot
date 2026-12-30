@@ -204,6 +204,7 @@ struct SiteRuleEditor: View {
 
     private var field: some View {
         TextField("Hostname", text: $input, prompt: Text("api.example.test")).textFieldStyle(.roundedBorder)
+            .accessibilityLabel("Site hostname")
             .accessibilityHint("Enter a hostname without a scheme, port or path.")
     }
 
@@ -353,6 +354,7 @@ struct SiteRuleEditor: View {
 struct SiteDecisionList: View {
     let history: [SiteFirewall.Decision]
     @State private var search = SiteDecisionSearch()
+    @State private var selectedID: SiteFirewall.Decision.ID?
 
     var body: some View {
         let rows = search.results(in: history)
@@ -370,7 +372,7 @@ struct SiteDecisionList: View {
                 Button("Reset") { search = SiteDecisionSearch() }
                     .disabled(search == SiteDecisionSearch()).accessibilityLabel("Reset decision filters")
             }
-            List(rows) { row in
+            List(rows, selection: $selectedID) { row in
                 let denied = row.outcome == .blocked || row.outcome == .refused
                 let name = row.rule ?? (row.outcome == .refused || row.outcome == .skipped ? "No usable name" : "No matching rule")
                 HStack {
@@ -379,6 +381,7 @@ struct SiteDecisionList: View {
                             row.outcome == .skipped ? "minus.circle" : "checkmark.circle")
                         .frame(width: 112, alignment: .leading)
                     Text(name).font(.body.monospaced()).lineLimit(2).help(name).textSelection(.enabled)
+                        .accessibilityLabel(Text(verbatim: name))
                 }.accessibilityElement(children: .combine)
             }.overlay {
                 if history.isEmpty {
