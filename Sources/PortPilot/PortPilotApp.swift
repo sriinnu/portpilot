@@ -99,14 +99,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(sharedViewModel)
             .frame(minWidth: 900, minHeight: 650)
 
-        let window = NSWindow(
+        let window = PortPilotWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
         window.title = "PortPilot"
-        window.contentView = NSHostingView(rootView: contentView)
+        window.refreshTheme()
+        window.contentView = NSHostingView(rootView: contentView.portPilotSurface())
         window.center()
         window.setFrameAutosaveName("PortPilotMainWindow")
         window.isReleasedWhenClosed = false
@@ -128,7 +129,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsView = SettingsView()
             .environmentObject(sharedViewModel)
 
-        let window = NSWindow(
+        let window = PortPilotWindow(
             contentRect: NSRect(x: 0, y: 0, width: 780, height: 560),
             styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
@@ -138,7 +139,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.setContentSize(NSSize(width: 780, height: 560))
         window.contentMinSize = NSSize(width: 780, height: 560)
         window.toolbarStyle = .preference
-        window.contentView = NSHostingView(rootView: settingsView)
+        window.refreshTheme()
+        window.contentView = NSHostingView(rootView: settingsView.portPilotSurface())
         window.center()
         window.setFrameAutosaveName("PortPilotSettingsWindow")
         window.isReleasedWhenClosed = false

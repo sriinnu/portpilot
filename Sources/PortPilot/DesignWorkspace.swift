@@ -55,10 +55,10 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
         .font(interfaceFont(size: 12))
         .background(Theme.Surface.windowBackground)
         .tint(Theme.paletteAccent)
-        .sheet(item: $requestsFor) { process in
+        .themedSheet(item: $requestsFor) { process in
             PortRequestsView(process: process, viewModel: viewModel)
         }
-        .sheet(isPresented: $showInspector) {
+        .themedSheet(isPresented: $showInspector) {
             VStack(spacing: 0) {
                 HStack { PortPilotIdentity(); Spacer(); Button("Done") { showInspector = false }.keyboardShortcut(.cancelAction) }.padding()
                 Divider()

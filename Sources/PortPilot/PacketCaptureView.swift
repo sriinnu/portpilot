@@ -116,6 +116,7 @@ struct PacketCaptureView: View {
                         Text("\(packet.timestamp) · \(packet.detail)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                     }.textSelection(.enabled)
                 }
+                .portPilotSurface(panel: true)
             }
             Text("Capture uses your existing macOS permissions and stays off until you start it.")
                 .font(.system(size: 10)).foregroundStyle(.secondary)

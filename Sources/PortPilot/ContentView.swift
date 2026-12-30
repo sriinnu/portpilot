@@ -208,7 +208,7 @@ struct ContentView: View {
                 .padding(.vertical, 8)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(.regularMaterial)
+                        .fill(Theme.Surface.controlBackground)
                         .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
                 )
                 .padding(12)
@@ -239,7 +239,7 @@ struct SuccessToast: View {
         .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 12)
-                .fill(.regularMaterial)
+                .fill(Theme.Surface.controlBackground)
                 .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
         )
         .padding(.top, 12)

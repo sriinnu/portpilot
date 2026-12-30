@@ -95,6 +95,15 @@ The connection summary counts TCP pairs with retained HTTP requests, even
 if their sockets have since closed. It shows how many saw a 4xx or 5xx.
 Select one to see its median, slowest response, pending and incomplete counts.
 
+Press **⌘F** to search by method, captured path or status. Tab to the list
+and use the arrow keys to select a request. **⌘T** toggles the selected
+TCP connection filter. In Full details, **⌘I** opens the selected exchange
+and **⌘[** goes back. **⇧⌘R** resets the search, Errors only and TCP filters
+together. The filtered count covers requests. Listener events are separate.
+
+**Close** keeps the proxy and capture running. **Stop inspection…** asks
+before closing that proxy, disconnecting its clients and discarding history.
+
 ### Choose what to capture
 
 | Mode | What you can read |

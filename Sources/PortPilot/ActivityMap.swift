@@ -112,7 +112,7 @@ struct ActivityMap: View {
                             }
                             Spacer(minLength: 0)
                         }.padding(.horizontal, 10).frame(height: 44)
-                            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 9))
+                            .background(Theme.Surface.controlBackground, in: RoundedRectangle(cornerRadius: 9))
                             .frame(height: 52)
                     }
                 }.frame(width: 272)

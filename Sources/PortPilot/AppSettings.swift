@@ -123,6 +123,7 @@ class AppSettings: ObservableObject {
         static let defaultForceKill = "defaultForceKill"
         static let appearanceMode = "AppearanceMode"
         static let visualTheme = "VisualTheme"
+        static let colorSkin = "ColorSkin"
         static let iconPack = "IconPack"
         static let reservedPorts = "ReservedPorts"
         static let guardedPorts = "GuardedPorts"
@@ -240,6 +241,17 @@ class AppSettings: ObservableObject {
         }
     }
 
+    @Published var colorSkin: InterfaceSkin? {
+        didSet {
+            if let colorSkin {
+                defaults.set(try? colorSkin.json(), forKey: Keys.colorSkin)
+            } else {
+                defaults.removeObject(forKey: Keys.colorSkin)
+            }
+            refreshVisibleChrome()
+        }
+    }
+
     @Published var visualTheme: VisualTheme {
         didSet {
             defaults.set(visualTheme.rawValue, forKey: Keys.visualTheme)
@@ -316,6 +328,7 @@ class AppSettings: ObservableObject {
         let modeString = defaults.string(forKey: Keys.appearanceMode) ?? "System"
         self.appearanceMode = AppearanceMode(rawValue: modeString) ?? .system
         let restoredTheme = VisualTheme.restoring(defaults.string(forKey: Keys.visualTheme))
+        self.colorSkin = defaults.data(forKey: Keys.colorSkin).flatMap { try? InterfaceSkin.parse($0) }
         self.visualTheme = restoredTheme
         defaults.set(restoredTheme.rawValue, forKey: Keys.visualTheme)
         let iconPackString = defaults.string(forKey: Keys.iconPack) ?? IconPack.filled.rawValue
@@ -378,6 +391,7 @@ class AppSettings: ObservableObject {
     private func refreshVisibleChrome(using appearance: NSAppearance? = NSApp.appearance) {
         for window in NSApp.windows {
             window.appearance = appearance
+            (window as? PortPilotWindow)?.refreshTheme()
             window.invalidateShadow()
             window.contentView?.needsLayout = true
             window.contentView?.needsDisplay = true

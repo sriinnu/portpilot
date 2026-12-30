@@ -45,6 +45,8 @@
 		AC7000000000000000000008 /* ActivityContextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7000000000000000000003 /* ActivityContextView.swift */; };
 		ACA000000000000000000008 /* SiteFirewallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA000000000000000000003 /* SiteFirewallView.swift */; };
 		ACC000000000000000000008 /* SiteProfilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC000000000000000000003 /* SiteProfilesView.swift */; };
+		BC1000000000000000000008 /* SkinControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1000000000000000000003 /* SkinControls.swift */; };
+		BC3000000000000000000008 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC3000000000000000000003 /* AppTheme.swift */; };
 		AC5000000000000000000008 /* ActivityMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5000000000000000000003 /* ActivityMap.swift */; };
 		BA9000000000000000000008 /* NetworkPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9000000000000000000003 /* NetworkPanel.swift */; };
 		02424985B3D3D0153B71C2E8 /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 950D3EAE1DAC9443D0979369 /* FavoritesManager.swift */; };
@@ -144,6 +146,7 @@
 		F8B95C825566C7102D39B04B /* ProcessClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB20F5EB9A8689F870249FA /* ProcessClassifier.swift */; };
 		FBCDFFA1C78CC98B520C00DB /* HistoryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30DEE0B5319A7E0284879DD3 /* HistoryManager.swift */; };
 		AC0000000000000000000002 /* InterfaceDirection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000001 /* InterfaceDirection.swift */; };
+		BC2000000000000000000002 /* InterfaceSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2000000000000000000001 /* InterfaceSkin.swift */; };
 		AC0000000000000000000004 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000003 /* Brand.swift */; };
 		AC0000000000000000000006 /* DesignWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000005 /* DesignWorkspace.swift */; };
 		AD0000000000000000000002 /* PacketCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0000000000000000000001 /* PacketCapture.swift */; };
@@ -174,6 +177,8 @@
 		AC7000000000000000000003 /* ActivityContextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityContextView.swift; sourceTree = "<group>"; };
 		ACA000000000000000000003 /* SiteFirewallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteFirewallView.swift; sourceTree = "<group>"; };
 		ACC000000000000000000003 /* SiteProfilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteProfilesView.swift; sourceTree = "<group>"; };
+		BC1000000000000000000003 /* SkinControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinControls.swift; sourceTree = "<group>"; };
+		BC3000000000000000000003 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		AC5000000000000000000003 /* ActivityMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityMap.swift; sourceTree = "<group>"; };
 		BA9000000000000000000003 /* NetworkPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPanel.swift; sourceTree = "<group>"; };
 		029DF4266C9FDFFD00CF33B1 /* PortManager+CronControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PortManager+CronControl.swift"; sourceTree = "<group>"; };
@@ -253,6 +258,7 @@
 		F733C15C0B5CBBC3113949DD /* PortManager+CronDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PortManager+CronDiscovery.swift"; sourceTree = "<group>"; };
 		A1D90C5E7B2F4E11C0DE5A01 /* PortManager+LaunchdDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PortManager+LaunchdDiscovery.swift"; sourceTree = "<group>"; };
 		AC0000000000000000000001 /* InterfaceDirection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceDirection.swift; sourceTree = "<group>"; };
+		BC2000000000000000000001 /* InterfaceSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceSkin.swift; sourceTree = "<group>"; };
 		AC0000000000000000000003 /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
 		AC0000000000000000000005 /* DesignWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignWorkspace.swift; sourceTree = "<group>"; };
 		AD0000000000000000000001 /* PacketCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketCapture.swift; sourceTree = "<group>"; };
@@ -292,6 +298,8 @@
 				AC7000000000000000000003 /* ActivityContextView.swift */,
 				ACA000000000000000000003 /* SiteFirewallView.swift */,
 				ACC000000000000000000003 /* SiteProfilesView.swift */,
+				BC1000000000000000000003 /* SkinControls.swift */,
+				BC3000000000000000000003 /* AppTheme.swift */,
 				AC5000000000000000000003 /* ActivityMap.swift */,
 				BA9000000000000000000003 /* NetworkPanel.swift */,
 				AC0000000000000000000003 /* Brand.swift */,
@@ -356,6 +364,7 @@
 			isa = PBXGroup;
 			children = (
 				AC0000000000000000000001 /* InterfaceDirection.swift */,
+				BC2000000000000000000001 /* InterfaceSkin.swift */,
 				B539A10F735606C5C2FCB6F1 /* BlocklistStore.swift */,
 				F711AA3C5F81B0E5670E2023 /* CronRunManager.swift */,
 				950D3EAE1DAC9443D0979369 /* FavoritesManager.swift */,
@@ -605,6 +614,7 @@
 				AC0000000000000000000006 /* DesignWorkspace.swift in Sources */,
 				AC0000000000000000000004 /* Brand.swift in Sources */,
 				AC0000000000000000000002 /* InterfaceDirection.swift in Sources */,
+				BC2000000000000000000002 /* InterfaceSkin.swift in Sources */,
 				AC6000000000000000000001 /* ActivityRunStore.swift in Sources */,
 				EEEB821FFD7DF066A9B2C9F1 /* ActivityLogStore.swift in Sources */,
 				05310515E4BC93003B3D650C /* AlertState.swift in Sources */,
@@ -684,6 +694,8 @@
 				AC7000000000000000000008 /* ActivityContextView.swift in Sources */,
 				ACA000000000000000000008 /* SiteFirewallView.swift in Sources */,
 				ACC000000000000000000008 /* SiteProfilesView.swift in Sources */,
+				BC1000000000000000000008 /* SkinControls.swift in Sources */,
+				BC3000000000000000000008 /* AppTheme.swift in Sources */,
 				AC5000000000000000000008 /* ActivityMap.swift in Sources */,
 				BA9000000000000000000008 /* NetworkPanel.swift in Sources */,
 				8C3BCB5E2BDD443952126871 /* Theme.swift in Sources */,

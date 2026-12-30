@@ -54,9 +54,8 @@ struct SettingsView: View {
             settingsDetail(for: selection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(width: 780, height: 560)
+        .frame(minWidth: 780, minHeight: 560)
         .background(Theme.Surface.windowBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     @ViewBuilder
@@ -135,7 +134,7 @@ struct SettingsView: View {
             maxHeight: .infinity,
             alignment: .topLeading
         )
-        .background(Theme.Surface.controlBackground)
+        .background(Theme.Surface.chromeTint)
     }
 }
 
@@ -193,7 +192,7 @@ private struct LiquidCard<Content: View>: View {
             if let footer = footer {
                 Text(footer)
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary.opacity(0.7))
+                    .foregroundStyle(.primary.opacity(0.75))
                     .lineSpacing(2)
             }
         }
@@ -256,25 +255,24 @@ struct AppearanceSettingsView: View {
                 // Appearance mode
                 LiquidCard(title: "Appearance", icon: "circle.lefthalf.filled", footer: appSettings.visualTheme.isDarkNative ? "This interface uses dark appearance. Your preference is retained for other interfaces." : "Choose between Light, Dark, or follow the System appearance.") {
                     HStack(spacing: 16) {
-                        AppearancePreviewCard(isDark: false, isActive: !appSettings.visualTheme.isDarkNative && appSettings.appearanceMode == .system, label: "System")
-                            .onTapGesture { appSettings.appearanceMode = .system }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("Appearance: follow system")
-                        AppearancePreviewCard(isDark: false, isActive: !appSettings.visualTheme.isDarkNative && appSettings.appearanceMode == .light, label: "Light")
-                            .onTapGesture { appSettings.appearanceMode = .light }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("Appearance: light")
-                        AppearancePreviewCard(isDark: true, isActive: appSettings.visualTheme.isDarkNative || appSettings.appearanceMode == .dark, label: "Dark")
-                            .onTapGesture { appSettings.appearanceMode = .dark }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("Appearance: dark")
+                        ForEach(AppearanceMode.allCases) { mode in
+                            let selected = appSettings.visualTheme.isDarkNative ? mode == .dark : appSettings.appearanceMode == mode
+                            Button { appSettings.appearanceMode = mode } label: {
+                                AppearancePreviewCard(mode: mode, skin: appSettings.colorSkin, isActive: selected)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Appearance \(mode.rawValue)")
+                            .accessibilityValue(selected ? "Selected" : "")
+                        }
                     }
                     .disabled(appSettings.visualTheme.isDarkNative)
                 }
 
-                // Skins — one tap applies the whole skin: palette, fonts,
-                // geometry. Fonts stay individually overridable below; the
-                // theme never fights a manual font choice made AFTER it.
+                LiquidCard(title: "Themes", icon: "swatchpalette",
+                           footer: "Preview both appearances before applying. Import a JSON skin up to 16 KB, or export a copy to edit. Your colors follow you across all seven layouts.") {
+                    SkinControls(active: $appSettings.colorSkin, darkOnly: appSettings.visualTheme.isDarkNative)
+                }
+
                 LiquidCard(title: "Interface", icon: "paintpalette", footer: "Seven complete directions for the workspace and menu bar. Relay, Shell, and Orbit use dark appearance.") {
                     // Adaptive grid — the theme count isn't fixed anymore
                     // (the old prefix(3)/suffix(3) rows only knew how to
@@ -326,10 +324,12 @@ struct AppearanceSettingsView: View {
                 LiquidCard(title: "Icon Pack", icon: "square.grid.2x2", footer: "Filled gives more weight. Minimal keeps it lighter.") {
                     HStack(spacing: 14) {
                         ForEach(IconPack.allCases) { pack in
-                            IconPackPreviewCard(iconPack: pack, isActive: appSettings.iconPack == pack)
-                                .onTapGesture { appSettings.iconPack = pack }
-                                .accessibilityAddTraits(.isButton)
-                                .accessibilityLabel("Icon pack \(pack.rawValue)")
+                            Button { appSettings.iconPack = pack } label: {
+                                IconPackPreviewCard(iconPack: pack, isActive: appSettings.iconPack == pack)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Icon pack \(pack.rawValue)")
+                            .accessibilityValue(appSettings.iconPack == pack ? "Selected" : "")
                         }
                     }
                 }
@@ -387,41 +387,29 @@ struct AppearanceSettingsView: View {
 
 // MARK: - Appearance Preview Card
 struct AppearancePreviewCard: View {
-    let isDark: Bool
+    let mode: AppearanceMode
+    let skin: InterfaceSkin?
     let isActive: Bool
-    var label: String = "Light"
 
     var body: some View {
         VStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isDark ? Color(white: 0.15) : Color(white: 0.95))
-                .frame(width: 100, height: 60)
-                .overlay(
-                    VStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(isDark ? Color(white: 0.25) : Color(white: 0.85))
-                            .frame(height: 10)
-                        HStack(spacing: 4) {
-                            Circle().fill(Theme.Status.connected).frame(width: 5, height: 5)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(isDark ? Color(white: 0.3) : Color(white: 0.8))
-                                .frame(height: 6)
+            ZStack {
+                if mode != .dark {
+                    SkinMiniature(colors: skin?.light).environment(\.colorScheme, .light)
+                }
+                if mode != .light {
+                    SkinMiniature(colors: skin?.dark).environment(\.colorScheme, .dark)
+                        .mask(alignment: .trailing) {
+                            Rectangle().frame(width: mode == .system ? 50 : 100)
                         }
-                        HStack(spacing: 4) {
-                            Circle().fill(Theme.Status.connected).frame(width: 5, height: 5)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(isDark ? Color(white: 0.3) : Color(white: 0.8))
-                                .frame(height: 6)
-                        }
-                    }
-                    .padding(6)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(isActive ? Color.accentColor : Color.clear, lineWidth: 2)
-                )
+                }
+            }
+            .frame(width: 100, height: 56)
+            .overlay(RoundedRectangle(cornerRadius: 7)
+                .stroke(isActive ? Theme.paletteAccent : .clear, lineWidth: 2))
+            .accessibilityHidden(true)
 
-            Text(label)
+            Text(mode.rawValue)
                 .font(.system(size: 11, weight: isActive ? .semibold : .regular))
                 .foregroundColor(isActive ? .primary : .secondary)
         }
@@ -468,7 +456,7 @@ struct ThemePreviewCard: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(isActive ? accentColor : Color.primary.opacity(0.08), lineWidth: isActive ? 2 : 1)
+                        .stroke(isActive ? Theme.paletteAccent : Color.primary.opacity(0.08), lineWidth: isActive ? 2 : 1)
                 )
 
             VStack(spacing: 2) {
@@ -516,7 +504,7 @@ struct IconPackPreviewCard: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(isActive ? Theme.Action.treeView : Color.primary.opacity(0.08), lineWidth: isActive ? 2 : 1)
+                        .stroke(isActive ? Theme.paletteAccent : Color.primary.opacity(0.08), lineWidth: isActive ? 2 : 1)
                 )
 
             Text(iconPack.rawValue)
@@ -1019,7 +1007,7 @@ struct CustomProgramsSettingsView: View {
         .task(id: appSettings.customPrograms.map(\.id).map(\.uuidString).joined(separator: ",")) {
             refreshRunningCounts()
         }
-        .sheet(item: $editingProgram) { program in
+        .themedSheet(item: $editingProgram) { program in
             CustomProgramEditorView(
                 program: program,
                 isNew: isAddingNew,

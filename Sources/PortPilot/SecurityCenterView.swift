@@ -59,7 +59,7 @@ struct SecurityCenterView: View {
             }
             .padding(16)
         }
-        .sheet(isPresented: $showSecurityFAQ) {
+        .themedSheet(isPresented: $showSecurityFAQ) {
             VStack(spacing: 0) {
                 SecurityFAQView()
                 HStack {

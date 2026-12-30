@@ -83,7 +83,8 @@ struct SitePolicyArchive: Sendable {
         } catch { throw Failure.invalid }
     }
 
-    func save(_ policy: SitePolicy, name: String, replacing original: SiteProfile? = nil) throws {
+    @discardableResult
+    func save(_ policy: SitePolicy, name: String, replacing original: SiteProfile? = nil) throws -> SiteProfile {
         let item = SiteProfile(id: original?.id ?? UUID(), name: name.trimmingCharacters(in: .whitespacesAndNewlines), policy: policy)
         guard item.valid else { throw Failure.invalid }
         try change { profiles in
@@ -97,6 +98,7 @@ struct SitePolicyArchive: Sendable {
             }
             profiles.insert(item, at: 0)
         }
+        return item
     }
 
     func delete(_ expected: SiteProfile) throws {

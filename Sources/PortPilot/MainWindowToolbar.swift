@@ -40,7 +40,7 @@ struct MainWindowToolbar: View {
             }
             .buttonStyle(.borderless)
             .help("Manage connections, policies, events and agent routes")
-            .sheet(isPresented: $showNetwork) { NetworkPanel(viewModel: viewModel) }
+            .themedSheet(isPresented: $showNetwork) { NetworkPanel(viewModel: viewModel) }
 
             ActivityButton(store: viewModel.activityRuns)
                 .buttonStyle(.borderless)

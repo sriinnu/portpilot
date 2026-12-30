@@ -105,9 +105,8 @@ class MenuBarPanel: NSPanel {
     }
 
     func setSwiftUIContent<Content: View>(_ view: Content) {
-        let hostingView = NSHostingView(rootView: view)
+        let hostingView = NSHostingView(rootView: view.portPilotSurface())
         hostingView.translatesAutoresizingMaskIntoConstraints = false
-        hostingView.appearance = NSApp.appearance
 
         guard let visualEffect = contentView as? NSVisualEffectView else { return }
         visualEffect.subviews.forEach { $0.removeFromSuperview() }

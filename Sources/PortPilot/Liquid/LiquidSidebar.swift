@@ -130,27 +130,27 @@ struct LiquidSidebar: View {
             HStack(spacing: 8) {
                 Image(systemName: src.icon)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(selected ? .white : src.color)
+                    .foregroundColor(selected ? Theme.Badge.accentText : src.color)
                     .frame(width: 14)
                 Text(src.rawValue)
                     .font(appSettings.appFont(size: 11, weight: .medium))
-                    .foregroundColor(selected ? .white : .primary.opacity(0.85))
+                    .foregroundColor(selected ? Theme.Badge.accentText : .primary.opacity(0.85))
                 Spacer()
                 if count > 0 {
                     Text(verbatim: "\(count)")
                         .font(appSettings.appMonoFont(size: 9, weight: .semibold))
-                        .foregroundColor(selected ? .white.opacity(0.85) : .secondary)
+                        .foregroundColor(selected ? Theme.Badge.accentText.opacity(0.85) : .secondary)
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(
                             RoundedRectangle(cornerRadius: 4)
-                                .fill(selected ? Color.white.opacity(0.15) : Theme.Surface.headerTint)
+                                .fill(selected ? Theme.Badge.accentText.opacity(0.12) : Theme.Surface.headerTint)
                         )
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? src.color : Color.clear)
+                    .fill(selected ? Theme.paletteAccent : Color.clear)
             )
             .contentShape(Rectangle())
         }
@@ -186,25 +186,25 @@ struct LiquidSidebar: View {
             HStack(spacing: 8) {
                 Image(systemName: icon)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(selected ? .white : tint)
+                    .foregroundColor(selected ? Theme.Badge.accentText : tint)
                     .frame(width: 16)
                 Text(label)
                     .font(appSettings.appFont(size: 12, weight: .semibold))
-                    .foregroundColor(selected ? .white : .primary)
+                    .foregroundColor(selected ? Theme.Badge.accentText : .primary)
                 Spacer()
                 Text(verbatim: "\(count)")
                     .font(appSettings.appMonoFont(size: 9, weight: .semibold))
-                    .foregroundColor(selected ? .white.opacity(0.85) : .secondary)
+                    .foregroundColor(selected ? Theme.Badge.accentText.opacity(0.85) : .secondary)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(selected ? Color.white.opacity(0.15) : Theme.Surface.headerTint)
+                            .fill(selected ? Theme.Badge.accentText.opacity(0.12) : Theme.Surface.headerTint)
                     )
             }
             .padding(.horizontal, 8).padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? tint : Color.clear)
+                    .fill(selected ? Theme.paletteAccent : Color.clear)
             )
             .contentShape(Rectangle())
         }
@@ -220,13 +220,13 @@ struct LiquidSidebar: View {
                     .opacity(selected ? 0 : 1)
                 Text(label)
                     .font(appSettings.appFont(size: 11, weight: .medium))
-                    .foregroundColor(selected ? .white : .primary.opacity(0.85))
+                    .foregroundColor(selected ? Theme.Badge.accentText : .primary.opacity(0.85))
                 Spacer()
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? tint : Color.clear)
+                    .fill(selected ? Theme.paletteAccent : Color.clear)
             )
             .contentShape(Rectangle())
         }

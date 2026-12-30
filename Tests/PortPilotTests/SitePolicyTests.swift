@@ -197,17 +197,18 @@ final class SitePolicyTests: XCTestCase {
 
     func testEditingNeverChangesTheLiveCopyAndStaleEditorsCannotOverwrite() throws {
         let archive = SitePolicyArchive(directory: try tempDirectory())
-        try archive.save(block, name: "First")
-        let old = try XCTUnwrap(archive.load().first)
+        let old = try archive.save(block, name: "First")
+        XCTAssertEqual(try archive.load().first, old)
         var live = SiteFirewall()
         live.apply(.replace(old.policy))
         for i in 1..<SitePolicyArchive.limit { try archive.save(block, name: "Name \(i)") }
         XCTAssertThrowsError(try archive.save(block, name: "Full"))
         XCTAssertThrowsError(try archive.save(allow, name: "Name 1", replacing: old))
-        try archive.save(allow, name: "Edited", replacing: old)
+        let saved = try archive.save(allow, name: "Edited", replacing: old)
         XCTAssertThrowsError(try archive.save(block, name: "Stale", replacing: old))
         XCTAssertThrowsError(try archive.delete(old))
         let latest = try XCTUnwrap(archive.load().first)
+        XCTAssertEqual(latest, saved)
         XCTAssertEqual(latest.id, old.id)
         XCTAssertEqual(latest.policy, allow)
         XCTAssertTrue(live.blocks("api.example.test", rejectUnnamed: true))

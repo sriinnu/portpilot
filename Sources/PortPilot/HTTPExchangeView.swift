@@ -84,7 +84,7 @@ private struct MessagePane: View {
                     .font(.callout.monospaced())
                     .textSelection(.enabled)
                 }
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                .background(Theme.Surface.controlBackground, in: RoundedRectangle(cornerRadius: 6))
                 .frame(minHeight: 95, idealHeight: 190)
                 if let message {
                     MessageBodyView(message: message)

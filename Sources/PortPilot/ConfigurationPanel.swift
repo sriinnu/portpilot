@@ -459,7 +459,7 @@ struct ConfigurationPanel: View {
                     )
 
                     Button("Connections and policies…") { networkListener = proxy }
-                        .sheet(item: $networkListener) { item in
+                        .themedSheet(item: $networkListener) { item in
                             NetworkPanel(viewModel: viewModel, listener: item.id)
                         }
                     if proxy.bytesForwarded > 0 {
@@ -498,7 +498,7 @@ struct ConfigurationPanel: View {
                     .padding(10)
                     .background(
                         RoundedRectangle(cornerRadius: Theme.Size.cornerRadius)
-                            .fill(Color(nsColor: .textBackgroundColor))
+                            .fill(Theme.Surface.controlBackground)
                     )
 
                 // Container info for Docker

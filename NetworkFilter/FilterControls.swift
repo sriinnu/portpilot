@@ -69,7 +69,7 @@ struct SystemSiteControls: View {
             }
             Spacer(minLength: 0)
         }
-        .sheet(isPresented: $choosing) {
+        .themedSheet(isPresented: $choosing) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("Choose a site policy scope").font(.title2.bold())
@@ -93,7 +93,7 @@ struct SystemSiteControls: View {
                             .buttonStyle(.bordered).disabled(client.pending)
                             .accessibilityLabel("Choose \(row.label)")
                     }
-                }.overlay {
+                }.portPilotSurface(panel: true).overlay {
                     if rows.isEmpty { ProcessListStatus(viewModel: viewModel, filtered: !query.isEmpty) }
                 }
             }.padding(20).frame(width: 520, height: 445)
@@ -220,7 +220,7 @@ struct FilterControls: View {
                         .accessibilityHint("Drops held and new matching flows for five minutes.")
                 }.buttonStyle(.bordered)
                     .disabled(!scope.valid || !client.connected || client.pending || viewModel.allConnectionsError != nil)
-            }.overlay {
+            }.portPilotSurface(panel: true).overlay {
                 if rows.isEmpty { ProcessListStatus(viewModel: viewModel, filtered: !query.isEmpty) }
             }
         }

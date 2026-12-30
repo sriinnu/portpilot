@@ -67,7 +67,7 @@ struct SiteFirewallPanel: View {
             Spacer(minLength: 0)
         }
         .padding(22).frame(width: 790, height: 600)
-        .sheet(isPresented: $creating) {
+        .themedSheet(isPresented: $creating) {
             NewAgentRoute { session in
                 viewModel.proxySessions.append(session)
                 selection = session.id
@@ -183,7 +183,7 @@ struct SiteRuleEditor: View {
                     .monospacedDigit()
             }.font(.callout).foregroundStyle(.secondary)
         }
-        .sheet(isPresented: $showingProfiles) {
+        .themedSheet(isPresented: $showingProfiles) {
             SiteProfilesView(scope: scope, route: route, policy: sites.policy, pending: pending) { value in
                 send(.replace(value))
                 tab = .rules
@@ -275,7 +275,8 @@ struct SiteRuleEditor: View {
                     .accessibilityLabel("Remove rule for \(rule.host)")
                     .accessibilityHint("Opens a confirmation.")
             }.padding(.vertical, 3)
-        }.overlay {
+        }
+        .portPilotSurface(panel: true).overlay {
             if !sites.active {
                 VStack(spacing: 5) {
                     Text(mode == .allow ? "Only listed names will pass" : "Block individual sites").font(.headline)
@@ -319,7 +320,8 @@ struct SiteRuleEditor: View {
                 Button("Revoke") { send(.revoke(host: permit.host)) }.buttonStyle(.bordered).disabled(pending)
                     .accessibilityLabel("Revoke exception for \(permit.host)")
             }.padding(.vertical, 4)
-        }.overlay {
+        }
+        .portPilotSurface(panel: true).overlay {
             if permits.isEmpty {
                 Text("Enter one hostname currently blocked by this policy. Exceptions never cover subdomains.")
                     .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 430)
@@ -383,7 +385,8 @@ struct SiteDecisionList: View {
                     Text(name).font(.body.monospaced()).lineLimit(2).help(name).textSelection(.enabled)
                         .accessibilityLabel(Text(verbatim: name))
                 }.accessibilityElement(children: .combine)
-            }.overlay {
+            }
+            .portPilotSurface(panel: true).overlay {
                 if history.isEmpty {
                     Text("Recording is on. Waiting for the first check.")
                 } else if rows.isEmpty {

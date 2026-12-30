@@ -50,7 +50,7 @@ struct InspectorTabBar: View {
                         Text(tab.rawValue)
                             .font(appSettings.appFont(size: 11, weight: .semibold))
                     }
-                    .foregroundColor(selection == tab ? .white : .secondary)
+                    .foregroundColor(selection == tab ? Theme.Badge.accentText : .secondary)
                     .padding(.horizontal, 11).padding(.vertical, 5)
                     .background(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)

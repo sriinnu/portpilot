@@ -36,7 +36,7 @@ struct ThemePalette {
 
     /// I expose the currently selected palette from persisted app settings.
     static var current: ThemePalette {
-        AppSettings.shared.visualTheme.palette
+        direction(AppSettings.shared.visualTheme, skin: AppSettings.shared.colorSkin)
     }
 
     /// The strata as a top-to-bottom gradient, or nil when this theme is

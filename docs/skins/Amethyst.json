@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Amethyst",
+  "light": {
+    "window": "#FBF4FF",
+    "surface": "#FFFCFF",
+    "chrome": "#F1E3F8",
+    "accent": "#802475",
+    "onAccent": "#FFFFFF"
+  },
+  "dark": {
+    "window": "#1B1023",
+    "surface": "#2F1D38",
+    "chrome": "#24152E",
+    "accent": "#F8ADDF",
+    "onAccent": "#321331"
+  }
+}

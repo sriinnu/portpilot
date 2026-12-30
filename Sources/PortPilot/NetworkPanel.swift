@@ -23,12 +23,12 @@ struct NetworkPanel: View {
                 Spacer()
                 ActivityButton(store: viewModel.activityRuns)
                 Button { showingSites = true } label: { Label("Site firewall…", systemImage: "shield.lefthalf.filled") }
-                    .sheet(isPresented: $showingSites) {
+                    .themedSheet(isPresented: $showingSites) {
                         SiteFirewallPanel(viewModel: viewModel, selected: selected) { selected = $0 }
                     }
                 #if PORTPILOT_NETWORK_FILTER
                 Button("Process policies…") { processPolicies = true }
-                    .sheet(isPresented: $processPolicies) { FilterControls(viewModel: viewModel) }
+                    .themedSheet(isPresented: $processPolicies) { FilterControls(viewModel: viewModel) }
                 #endif
                 Button("New agent route…") { newRoute = true }
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -49,7 +49,7 @@ struct NetworkPanel: View {
                                 icon: session.agentRoute == nil ? "arrow.left.arrow.right" : "terminal", id: session.id)
                         }
                     }.padding(12)
-                }.frame(width: 198).background(.quaternary.opacity(0.35))
+                }.frame(width: 198).background(Theme.Surface.chromeTint)
                 Divider()
                 if let session = viewModel.proxySessions.first(where: { $0.id == selected }) {
                     RelayPanel(viewModel: viewModel, session: session).id(session.id).padding()
@@ -59,7 +59,7 @@ struct NetworkPanel: View {
             }
         }
         .frame(width: 900, height: 565)
-        .sheet(isPresented: $newRoute) {
+        .themedSheet(isPresented: $newRoute) {
             NewAgentRoute { session in
                 viewModel.proxySessions.append(session)
                 selected = session.id
@@ -188,7 +188,8 @@ struct ConnectionSnapshotView: View {
                         Label("Alert match", systemImage: "flag.fill").font(.callout).fixedSize()
                     }
                 }.accessibilityElement(children: .combine)
-            }.overlay {
+            }
+            .portPilotSurface(panel: true).overlay {
                 if results.isEmpty && failure == nil && search.validation == nil {
                     if loading { Text("Refreshing connections…") }
                     else if lastRefresh == nil { Text("No successful snapshot yet.") }
@@ -322,12 +323,13 @@ private struct RelayPanel: View {
             }
         }
         .onDisappear { grant?.revoke(); grant = nil }
-        .sheet(isPresented: $requests) {
+        .themedSheet(isPresented: $requests) {
             HTTPInspectorView(source: .relay(session), viewModel: viewModel, connection: requestFlow)
         }
         .alert(item: $confirmation) { action in
             let scope = action == .deny ? "matching \(source)" : "on this listener"
-            return Alert(title: Text(action.rawValue + "?"),
+            let listener = session.agentRoute?.name ?? "Quick Proxy"
+            return Alert(title: Text("\(action.rawValue)? \(listener) · port \(String(session.listenPort))"),
                          message: Text("Closes connections \(scope) and rejects new clients in that scope. Other listeners and direct connections are unaffected."),
                          primaryButton: .destructive(Text(action.rawValue)) {
                 switch action {
@@ -357,7 +359,7 @@ private struct RelayPanel: View {
                 ? "This listener rejects all clients until you unblock it. Direct connections are unaffected."
                 : "Pause holds both directions and rejects new clients. Idle timeout \(Int(session.idleTimeout))s. Queued writes can finish.")
                 .font(.caption).foregroundStyle(.secondary)
-        }.padding(10).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        }.padding(10).background(Theme.Surface.controlBackground, in: RoundedRectangle(cornerRadius: 8))
     }
 
     @ViewBuilder private func connections(_ sample: RelaySnapshot) -> some View {
@@ -398,6 +400,7 @@ private struct RelayPanel: View {
                 }.buttonStyle(.bordered).controlSize(.small)
                     .contextMenu { denySourceButton(flow.source) }
             }
+            .portPilotSurface(panel: true)
         }
     }
 
@@ -444,6 +447,7 @@ private struct RelayPanel: View {
                         }
                     }
             }
+            .portPilotSurface(panel: true)
         }
     }
 
@@ -464,6 +468,7 @@ private struct RelayPanel: View {
                         .accessibilityLabel("Remove deny rule for \(value)")
                 }
             }
+            .portPilotSurface(panel: true)
         }
     }
 

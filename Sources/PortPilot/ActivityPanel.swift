@@ -19,7 +19,7 @@ struct ActivityButton: View {
             }
         }
         .help(store.live == nil ? "Record and compare network activity" : "Recording network activity. Open to review or stop.")
-        .sheet(isPresented: $showing) { ActivityPanel(store: store) }
+        .themedSheet(isPresented: $showing) { ActivityPanel(store: store) }
     }
 }
 
@@ -144,7 +144,7 @@ struct ActivityPanel: View {
             }
             Text("Temporary runs disappear when PortPilot quits.").font(.caption)
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(6)
-        }.padding(10).frame(width: 192).background(.quaternary.opacity(0.35))
+        }.padding(10).frame(width: 192).background(Theme.Surface.chromeTint)
     }
 
     private func copyCommand(_ command: String) {

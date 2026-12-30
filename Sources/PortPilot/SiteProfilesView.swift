@@ -4,7 +4,7 @@ struct OfflineProfilesButton: View {
     @State private var showing = false
     var body: some View {
         Button("Manage profiles…") { showing = true }
-            .sheet(isPresented: $showing) { SiteProfilesView() }
+            .themedSheet(isPresented: $showing) { SiteProfilesView() }
     }
 }
 
@@ -17,6 +17,7 @@ struct SiteProfilesView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var profiles: [SiteProfile] = []
     @State private var selected: UUID?
+    @State private var selectedRule: String?
     @State private var draft: SiteProfile?
     @State private var loading = true
     @State private var failure: String?
@@ -53,16 +54,20 @@ struct SiteProfilesView: View {
                         Text(item.policy.mode == .allow ? "Allow only listed" : "Block listed")
                             .font(.caption).foregroundStyle(.secondary)
                     }.padding(.vertical, 3)
-                }.frame(width: 210)
+                }
+                .portPilotSurface(panel: true).frame(width: 210)
+                .accessibilityLabel("Saved profiles")
+                .onChange(of: selected) { _ in selectedRule = nil }
                 Divider()
                 if let current {
-                    List(current.policy.rules) { rule in
+                    List(current.policy.rules, selection: $selectedRule) { rule in
                         VStack(alignment: .leading) {
                             Text(rule.host).font(.body.monospaced()).textSelection(.enabled).help(rule.host)
                             Text(rule.subdomains ? "Host and subdomains" : "Exact host")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    .portPilotSurface(panel: true).accessibilityLabel("Rules in \(current.name)")
                 } else {
                     Text(loading ? "Loading…" : "Select a saved profile to review its rules.")
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity)
@@ -101,12 +106,14 @@ struct SiteProfilesView: View {
         .padding(22).frame(width: 670, height: 480).disabled(loading)
         .interactiveDismissDisabled(loading)
         .task { await refresh() }
-        .sheet(item: $draft, onDismiss: { Task { await refresh() } }) { item in
-            SiteProfileEditor(value: item, original: profiles.first { $0.id == item.id })
+        .themedSheet(item: $draft) { item in
+            SiteProfileEditor(value: item, original: profiles.first { $0.id == item.id }) { saved in
+                Task { await refresh(selecting: saved.id) }
+            }
         }
     }
 
-    private func refresh(_ edit: (@Sendable (SitePolicyArchive) throws -> Void)? = nil) async {
+    private func refresh(selecting id: UUID? = nil, _ edit: (@Sendable (SitePolicyArchive) throws -> Void)? = nil) async {
         loading = true
         defer { loading = false }
         do {
@@ -115,7 +122,7 @@ struct SiteProfilesView: View {
                 try edit?(archive)
                 return try archive.load()
             }.value
-            selected = profiles.first?.id
+            selected = id ?? profiles.first?.id
             failure = nil
         } catch {
             profiles = []
@@ -127,6 +134,7 @@ struct SiteProfilesView: View {
 
 private struct SiteProfileEditor: View {
     let original: SiteProfile?
+    let onSave: (SiteProfile) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var mode: SitePolicy.Mode
@@ -135,7 +143,8 @@ private struct SiteProfileEditor: View {
     @State private var saving = false
     @State private var failure: String?
 
-    init(value: SiteProfile, original: SiteProfile?) {
+    init(value: SiteProfile, original: SiteProfile?, onSave: @escaping (SiteProfile) -> Void) {
+        self.onSave = onSave
         self.original = original
         _name = State(initialValue: value.name)
         _mode = State(initialValue: value.policy.mode)
@@ -149,6 +158,7 @@ private struct SiteProfileEditor: View {
             Text(original == nil ? "New profile" : "Edit profile").font(.title2.bold())
             HStack {
                 TextField("Profile name", text: $name).textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Profile name")
                 Picker("Policy", selection: $mode) {
                     Text("Block listed").tag(SitePolicy.Mode.block)
                     Text("Allow only listed").tag(SitePolicy.Mode.allow)
@@ -178,10 +188,11 @@ private struct SiteProfileEditor: View {
                     Task {
                         defer { saving = false }
                         do {
-                            try await Task.detached {
+                            let saved = try await Task.detached {
                                 try SitePolicyArchive().save(policy, name: label, replacing: original)
                             }.value
                             dismiss()
+                            onSave(saved)
                         } catch { failure = error.localizedDescription }
                     }
                 }.disabled((try? parsed.get()) == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -196,6 +207,7 @@ private struct SiteProfileEditor: View {
         VStack(alignment: .leading) {
             Text(title).font(.headline)
             TextEditor(text: text).font(.body.monospaced()).accessibilityLabel(title)
+                .portPilotSurface(panel: true)
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(.quaternary))
         }
     }

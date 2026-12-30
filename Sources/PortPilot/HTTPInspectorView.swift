@@ -174,7 +174,7 @@ struct HTTPInspectionControls: View {
                 .disabled(!session.isActive)
         }
         .font(.caption)
-        .sheet(isPresented: $showRequests) {
+        .themedSheet(isPresented: $showRequests) {
             HTTPInspectorView(source: .relay(session), viewModel: viewModel)
         }
     }
@@ -308,6 +308,9 @@ struct HTTPInspectorView: View {
     @State private var loaded = false
     @State private var errorsOnly = false
     @State private var connection: UUID?
+    @State private var highlightedID: UUID?
+    @FocusState private var requestsFocused: Bool
+    @State private var confirmingStop = false
     @State private var selectedID: UUID?
     @State private var details: HTTPExchangeDetails?
     @State private var search = ""
@@ -367,12 +370,18 @@ struct HTTPInspectorView: View {
                 }
                 Spacer()
                 if let session = source.relay, snapshot != nil {
-                    Button("Stop inspection", role: .destructive) {
-                        viewModel.stopProxy(id: session.id)
-                        details = nil
-                        snapshot = nil
-                        dismiss()
-                    }
+                    Button("Stop inspection…", role: .destructive) { confirmingStop = true }
+                        .confirmationDialog("Stop Quick Proxy on port \(String(session.listenPort))?",
+                                            isPresented: $confirmingStop, titleVisibility: .visible) {
+                            Button("Stop proxy and discard requests", role: .destructive) {
+                                viewModel.stopProxy(id: session.id)
+                                details = nil
+                                snapshot = nil
+                                dismiss()
+                            }
+                        } message: {
+                            Text("Stopping inspection closes this listener and its connections. To keep it running, close the window instead.")
+                        }
                 }
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -440,21 +449,34 @@ struct HTTPInspectorView: View {
                     || item.status.map { String($0).contains(search) } == true)
         }
         let rows = (selected.map(Row.request) + changes.map(Row.listener)).sorted { $0.date > $1.date }
+        let filtering = connection != nil || errorsOnly || !search.isEmpty
+        let total = sample.exchanges.count
+        let count = total == 1 ? "1 request" : "\(total) requests"
         HStack {
-            Text(sample.exchanges.count == 1 ? "1 request" : "\(sample.exchanges.count) requests").font(.headline)
+            Text(filtering ? "\(selected.count) of \(count)" : count).font(.headline)
             if sample.evicted > 0 { Text("\(sample.evicted) older omitted").foregroundStyle(.secondary) }
             Spacer()
-            TextField("Method, path or status", text: $search)
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 180)
-            if let id = connection { Button("TCP \(id.uuidString.prefix(6)) ×") { connection = nil }.help("Show all connections") }
-            Toggle("Errors only", isOn: $errorsOnly).toggleStyle(.checkbox)
+            if source.fullDetails {
+                Text("⌘T filter TCP · ⌘I details").font(.caption).foregroundStyle(.secondary)
+            }
             Button("Clear requests") {
                 source.clear()
                 snapshot = source.read()
-                connection = nil
-                search = ""
+                resetFilters()
             }
+        }
+        HStack {
+            NetworkSearchField(label: "Method, path or status", text: $search)
+                .frame(maxWidth: 250)
+            if let id = connection {
+                Button("TCP \(id.uuidString.prefix(6)) ×") { connection = nil }
+                    .accessibilityLabel("Remove TCP filter \(id.uuidString.prefix(6))")
+                    .help("Show all connections")
+            }
+            Toggle("Errors only", isOn: $errorsOnly).toggleStyle(.checkbox)
+            Button("Reset filters") { resetFilters() }.disabled(!filtering)
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .help("Reset all request filters (⇧⌘R)")
         }
         if !sample.gaps.isEmpty {
             Label(gapText(sample), systemImage: "exclamationmark.triangle")
@@ -470,32 +492,43 @@ struct HTTPInspectorView: View {
             Text(sample.exchanges.isEmpty ? emptyMessage : "No requests match these filters.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(rows) { row in
-                    HStack(spacing: 10) {
-                        Text(row.date, format: .dateTime.hour().minute().second().secondFraction(.fractional(3)))
-                            .foregroundStyle(.secondary).font(.caption.monospacedDigit())
-                        switch row {
-                        case .listener(let event):
-                            Label(event.message, systemImage: event.event?.symbol ?? "clock")
-                                .lineLimit(1)
-                            Spacer()
-                            if let pid = event.listener?.pid { Text("PID \(String(pid))").foregroundStyle(.secondary) }
-                        case .request(let item):
-                            request(item)
-                        }
-                    }
-                    .font(.callout)
-                    .padding(.vertical, 9)
-                    Divider()
+        List(rows, selection: $highlightedID) { row in
+            HStack(spacing: 10) {
+                Text(row.date, format: .dateTime.hour().minute().second().secondFraction(.fractional(3)))
+                    .foregroundStyle(.secondary).font(.caption.monospacedDigit())
+                switch row {
+                case .listener(let event):
+                    Label(event.message, systemImage: event.event?.symbol ?? "clock")
+                        .lineLimit(1)
+                    Spacer()
+                    if let pid = event.listener?.pid { Text("PID \(String(pid))").foregroundStyle(.secondary) }
+                case .request(let item):
+                    request(item)
                 }
             }
+            .font(.callout)
+            .padding(.vertical, 7)
+            .accessibilityElement(children: .contain)
         }
+        .portPilotSurface(panel: true)
+        .listStyle(.plain)
+        .focused($requestsFocused)
+        .onAppear {
+            if highlightedID != nil {
+                DispatchQueue.main.async { requestsFocused = true }
+            }
+        }
+        .accessibilityLabel("Requests and listener events")
         Text(source.relay == nil
              ? "Incoming requests appear when the response closes. Timing runs from server dispatch to response headers. Only application headers are reported."
              : "Times run from the first observed request byte to final response headers. Listener changes are sampled independently. Closing this window keeps the proxy running.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func resetFilters() {
+        connection = nil
+        search = ""
+        errorsOnly = false
     }
 
     private var emptyMessage: String {
@@ -539,17 +572,25 @@ struct HTTPInspectorView: View {
         } else {
             Text(item.interrupted ? "Incomplete" : "Pending").foregroundStyle(.secondary)
         }
-        Button {
+        let tcp = String(item.connectionID.uuidString.prefix(6))
+        Button(tcp) {
             connection = connection == item.connectionID ? nil : item.connectionID
-        } label: {
-            Text(String(item.connectionID.uuidString.prefix(6))).font(.caption.monospaced())
         }
+        .font(.caption.monospaced())
+        .buttonStyle(.borderless)
+        .accessibilityLabel(connection == nil ? "Filter by TCP connection \(tcp)" : "Show all TCP connections")
         .help(connection == nil ? "Only show requests on this TCP connection" : "Show all TCP connections")
+        .keyboardShortcut(highlightedID == item.id ? KeyboardShortcut("t", modifiers: .command) : nil)
         if source.fullDetails {
+            let status = item.status.map(String.init) ?? (item.interrupted ? "Incomplete" : "Pending")
             Button("Details") {
+                highlightedID = item.id
                 details = source.details(item.id)
                 selectedID = item.id
             }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Details for \(item.method) \(item.path ?? "hidden path"), \(status), TCP \(tcp)")
+            .keyboardShortcut(highlightedID == item.id ? KeyboardShortcut("i", modifiers: .command) : nil)
         }
     }
 

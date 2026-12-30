@@ -35,10 +35,10 @@ on an isolated Mac, follow the [loopback checks](docs/NETWORK_CONTROLS.md#operat
 
 ## Seven interfaces. One local utility.
 
-Choose an interface in **Settings → Appearance → Interface**, or from the
-workspace/menu-bar interface picker. It changes the native layout, palette,
-typography, and matching popover. The old palette choices have been retired;
-saved selections migrate without resetting other preferences.
+Choose an interface in **Settings → Appearance → Interface** or in the workspace
+or menu-bar picker. Each interface has its own layout, colors, recommended
+fonts and matching popover. Pick a [theme](#themes-and-json-skins-on-macos)
+to keep the same colors across layouts.
 
 | Direction | Workspace |
 | --- | --- |
@@ -69,6 +69,43 @@ Run `swift scripts/generate_brand.swift` from the repository root on macOS
 to rebuild the icons and [README artwork](assets/brand). The
 [interactive design studies](docs/design/2026-10-ui-directions/index.html)
 use sample data and never control the OS.
+
+### Themes and JSON skins on macOS
+
+Open **Settings → Appearance → Themes** and select a thumbnail. Compare light and
+dark colors side by side, then press Return to apply or Escape to cancel.
+A skin overrides the colors of the current interface and stays in use when
+you switch layouts. Applying a skin keeps your fonts, icon pack, layout and
+appearance preference. The colors cover the main and Settings windows, title bars,
+toolbars, sidebars, menu-bar panel, tables and app sheets. macOS draws native
+alerts, file pickers, menu items and standard control details.
+**Restore interface colors** brings back the layout’s original palette.
+
+<img src="docs/skins/Previews.png" alt="Light and dark previews of Padma, Monsoon, Sandalwood and Amethyst" width="510">
+
+| Editable JSON | Light accent | Dark accent |
+| --- | --- | --- |
+| [Padma](docs/skins/Padma.json) | Indigo | Mint |
+| [Monsoon](docs/skins/Monsoon.json) | Teal | Sky blue |
+| [Sandalwood](docs/skins/Sandalwood.json) | Chestnut | Amber |
+| [Amethyst](docs/skins/Amethyst.json) | Plum | Pink |
+
+To make a skin, use **Export Padma…** or **Export skin…**, edit the JSON in
+a text editor, then choose **Import JSON…**. PortPilot keeps one active copy
+in local preferences. Export it before replacing it if you want to keep it.
+Edits to the file take effect when you import and apply it again.
+
+- Use a regular JSON file up to 16 KiB with `version` set to `1`, a single-line
+  `name` (1–40 characters, up to 256 UTF-8 bytes), and both `light` and `dark`.
+- Each mode takes exactly five `#RRGGBB` colors. `window` fills the workspace,
+  `surface` fills panels, `chrome` colors bars, `accent` highlights controls
+  and `onAccent` colors text on solid accents.
+- Keep the accent at least 4.5:1 against all three backgrounds and against
+  `onAccent`. Each background needs at least 7:1 against black in light mode
+  or white in dark mode. These checks cover the supplied colors. System controls,
+  warning colors and translucent overlays can render differently.
+- The importer rejects unsupported fields and leaves your current skin in place
+  if validation fails. If saved data is unreadable, launch uses interface colors.
 
 ## Direct controls and packet summaries
 

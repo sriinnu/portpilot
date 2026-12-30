@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Padma",
+  "light": {
+    "window": "#F2F4FF",
+    "surface": "#FFFFFF",
+    "chrome": "#E6EBFF",
+    "accent": "#4136BD",
+    "onAccent": "#FFFFFF"
+  },
+  "dark": {
+    "window": "#090D24",
+    "surface": "#161D40",
+    "chrome": "#101532",
+    "accent": "#77F1D2",
+    "onAccent": "#07182A"
+  }
+}

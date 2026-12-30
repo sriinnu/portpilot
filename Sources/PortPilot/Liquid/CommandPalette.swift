@@ -317,20 +317,20 @@ struct CommandPaletteView: View {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(selected ? .white : tint)
+                    .foregroundColor(selected ? Theme.Badge.accentText : tint)
                     .frame(width: 22, height: 22)
                     .background(
                         RoundedRectangle(cornerRadius: 6)
-                            .fill(selected ? tint : tint.opacity(0.14))
+                            .fill(selected ? Theme.Badge.accentText.opacity(0.12) : tint.opacity(0.14))
                     )
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(appSettings.appFont(size: 13, weight: .semibold))
-                        .foregroundColor(selected ? .white : .primary)
+                        .foregroundColor(selected ? Theme.Badge.accentText : .primary)
                     if let subtitle = subtitle {
                         Text(subtitle)
                             .font(appSettings.appFont(size: 11))
-                            .foregroundColor(selected ? .white.opacity(0.85) : .secondary)
+                            .foregroundColor(selected ? Theme.Badge.accentText.opacity(0.85) : .secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -339,11 +339,11 @@ struct CommandPaletteView: View {
                 if let trailing = trailing {
                     Text(trailing)
                         .font(appSettings.appMonoFont(size: 9, weight: .semibold))
-                        .foregroundColor(selected ? .white.opacity(0.85) : .secondary)
+                        .foregroundColor(selected ? Theme.Badge.accentText.opacity(0.85) : .secondary)
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(
                             RoundedRectangle(cornerRadius: Theme.Liquid.chipCornerRadius)
-                                .fill(selected ? Color.white.opacity(0.15) : Theme.Surface.groupedFill)
+                                .fill(selected ? Theme.Badge.accentText.opacity(0.12) : Theme.Surface.groupedFill)
                         )
                 }
             }
