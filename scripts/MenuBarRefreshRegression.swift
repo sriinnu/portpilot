@@ -251,13 +251,21 @@ private enum MenuBarRefreshRegression {
         try check(connectionMetrics.connections.count > successfulMetricSamples, "connection metric sampling resumes after recovery")
         connectionMetrics.stop()
 
+        // A scan started before teardown can still publish lastRefresh. Exercise
+        // that case deliberately and count new starts, including failed scans.
+        model.refreshInBackground(includeConnections: false)
+        try check(model.isLoading, "a port scan is in flight at controller teardown")
+        var newScans = 0
+        let observation = model.$isLoading.dropFirst().sink { loading in
+            if loading { newScans += 1 }
+        }
+        defer { observation.cancel() }
         weak var released = controller
         controller = nil
-        pump(0.1)
+        try wait("in-flight port scan settles after teardown") { !model.isLoading }
         try check(released == nil, "controller releases without timer/subscription cycle")
-        let stoppedDate = model.lastRefresh
         pump(1.3)
-        try check(model.lastRefresh == stoppedDate, "controller teardown stops background discovery")
+        try check(newScans == 0, "controller teardown stops background discovery")
         print("PASS \(passed) native regression checks; no real services modified")
     }
 }

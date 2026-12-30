@@ -15,7 +15,7 @@ OUT = ROOT / "build" / "menubar-regression"
 OUT.mkdir(parents=True, exist_ok=True)
 controller = ROOT / "Sources/PortPilot/MenuBarController.swift"
 entry = ROOT / "Sources/PortPilot/PortPilotApp.swift"
-fixture = ROOT / "Scripts/MenuBarRefreshRegression.swift"
+fixture = ROOT / "scripts/MenuBarRefreshRegression.swift"
 # Keep private test probes in a generated compilation unit, never the app.
 combined = OUT / "MenuBarController+Regression.swift"
 combined.write_text(controller.read_text() + "\n" + fixture.read_text())
