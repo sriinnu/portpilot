@@ -2,30 +2,39 @@ import SwiftUI
 
 struct SiteFirewallPanel: View {
     @ObservedObject var viewModel: PortViewModel
-    let choose: (UUID) -> Void
+    let choose: (UUID?) -> Void
+    let embedded: Bool
+    #if PORTPILOT_NETWORK_FILTER
+    @State private var processes = false
+    #endif
     @Environment(\.dismiss) private var dismiss
     @State private var selection: UUID?
     @State private var creating = false
 
-    init(viewModel: PortViewModel, selected: UUID?, choose: @escaping (UUID) -> Void) {
+    init(viewModel: PortViewModel, selected: UUID?, embedded: Bool = false, choose: @escaping (UUID?) -> Void) {
         self.viewModel = viewModel
         self.choose = choose
-        let routes = viewModel.proxySessions.filter { $0.agentRoute != nil }
-        let current = routes.first { $0.id == selected }
+        self.embedded = embedded
+        // A missing route must never silently select the wider Mac scope.
         #if PORTPILOT_NETWORK_FILTER
-        _selection = State(initialValue: current?.id)
+        _selection = State(initialValue: selected)
         #else
-        _selection = State(initialValue: current?.id ?? routes.first?.id)
+        _selection = State(initialValue: selected ?? viewModel.proxySessions.first { $0.agentRoute != nil }?.id)
         #endif
     }
 
     var body: some View {
         let routes = viewModel.proxySessions.filter { $0.agentRoute != nil }
+        let quickProxy = viewModel.proxySessions.contains { $0.id == selection && $0.agentRoute == nil }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Site firewall", systemImage: "shield.lefthalf.filled").font(.title2.bold())
+                Text("Firewall").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                #if PORTPILOT_NETWORK_FILTER
+                Button { processes = true } label: { Label("Process policies", systemImage: "app.badge") }
+                    .themedSheet(isPresented: $processes) { FilterControls(viewModel: viewModel) }
+                #endif
+                if !embedded { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
             }
             HStack {
                 Picker("Apply to", selection: $selection) {
@@ -38,17 +47,19 @@ struct SiteFirewallPanel: View {
                         Text("\(route.agentRoute?.name ?? "Route") · port \(String(route.listenPort))").tag(Optional(route.id))
                     }
                     if let selection, !routes.contains(where: { $0.id == selection }) {
-                        Text("Route ended").tag(Optional(selection))
+                        Text(quickProxy ? "Quick Proxy" : "Route ended").tag(Optional(selection))
                     }
                 }
-                Button("New agent route…") { creating = true }
+                Button("New route…") { creating = true }
             }
             Divider()
             if let selection {
                 if let route = routes.first(where: { $0.id == selection }) {
                     RouteSiteControls(session: route).id(route.id)
+                } else if quickProxy {
+                    Text("Quick Proxy forwards to a fixed target. Choose a Terminal route to filter sites by hostname.")
                 } else {
-                    Text("This route ended. Its site rules have been removed.")
+                    Text("This route ended. Choose another scope to manage site rules.")
                 }
             } else {
                 #if PORTPILOT_NETWORK_FILTER
@@ -66,15 +77,56 @@ struct SiteFirewallPanel: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(22).frame(width: 790, height: 600)
+        .padding(20)
+        .frame(width: embedded ? nil : 810, height: embedded ? nil : 620)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: selection) { choose($0) }
         .themedSheet(isPresented: $creating) {
             NewAgentRoute { session in
                 viewModel.proxySessions.append(session)
                 selection = session.id
-                choose(session.id)
                 creating = false
             }
         }
+    }
+}
+
+/// Run the same matcher in memory, without connecting to a provider or recording a decision.
+struct SiteRuleLab: View {
+    @State private var rule = "example.test"
+    @State private var destination = "www.example.test"
+    @State private var includeChildren = false
+
+    private var trial: Bool? {
+        var policy = SiteFirewall()
+        guard policy.apply(.block(host: rule.trimmingCharacters(in: .whitespacesAndNewlines), subdomains: includeChildren)),
+              let host = SiteFirewall.hostname(destination.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        return policy.blocks(host, rejectUnnamed: false)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Test a block rule", systemImage: "checkmark.shield").font(.headline)
+                Spacer()
+                Text("Preview only · no traffic changed").font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                TextField("Block hostname", text: $rule).accessibilityLabel("Hostname to block")
+                Toggle("Include subdomains", isOn: $includeChildren).toggleStyle(.checkbox)
+            }
+            HStack {
+                TextField("Destination to check", text: $destination).accessibilityLabel("Destination to test")
+                if let trial {
+                    Label(trial ? "Would block" : "Would allow", systemImage: trial ? "xmark.shield" : "checkmark.shield")
+                        .font(.callout.weight(.medium))
+                } else {
+                    Text("Enter hostnames without a URL, port or path.").font(.callout)
+                }
+            }
+        }
+        .textFieldStyle(.roundedBorder)
+        .padding(14).background(Theme.Surface.chromeTint, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

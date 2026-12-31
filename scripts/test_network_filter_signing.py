@@ -111,7 +111,7 @@ class EmbeddedBundleTests(unittest.TestCase):
     def setUp(self):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
-        self.app = Path(root.name) / "PortPilot Network.app"
+        self.app = Path(root.name) / "PortPilot.app"
         self.provider = self.app / "Contents/Library/SystemExtensions" / (signing.PROVIDER + ".systemextension")
         self.profiles = {self.app: profile(signing.HOST), self.provider: profile(signing.PROVIDER)}
         self.archs = {self.app: b"arm64 x86_64", self.provider: b"arm64 x86_64"}
@@ -130,6 +130,7 @@ class EmbeddedBundleTests(unittest.TestCase):
         (self.provider / "Contents").mkdir(parents=True)
         (self.app / "Contents/Info.plist").write_bytes(plistlib.dumps({
             "CFBundleIdentifier": signing.HOST, "CFBundleExecutable": "PortPilot",
+            "CFBundleName": "PortPilot",
             "CFBundlePackageType": "APPL", "NSSystemExtensionUsageDescription": "Fixture",
         }))
 
@@ -163,6 +164,19 @@ class EmbeddedBundleTests(unittest.TestCase):
         self.verify()
         self.assertEqual(self.verified, {self.app, self.provider})
         self.assertEqual(self.checked, {(path, arch) for path in self.profiles for arch in ("arm64", "x86_64")})
+
+    def test_refuses_conflicting_host_names(self):
+        plist = self.app / "Contents/Info.plist"
+        original = plistlib.loads(plist.read_bytes())
+        for key in ("CFBundleName", "CFBundleDisplayName"):
+            with self.subTest(key=key):
+                plist.write_bytes(plistlib.dumps({**original, key: "PortPilot Network"}))
+                with self.assertRaisesRegex(ValueError, "display name"):
+                    self.verify()
+        plist.write_bytes(plistlib.dumps(original))
+        renamed = self.app.rename(self.app.with_name("PortPilot Network.app"))
+        with self.assertRaisesRegex(ValueError, "display name"):
+            signing.bundle_architectures(renamed / "Contents", signing.HOST, TEAM)
 
     def test_refuses_missing_host_architecture_or_runtime_on_secondary_slice(self):
         self.archs[self.provider] = b"arm64"

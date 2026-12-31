@@ -9,7 +9,6 @@ settings:
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 targets:
   PortPilot:
-    productName: PortPilot Network
     sources:
       - NetworkFilter/FilterBridge.swift
       - NetworkFilter/FilterClient.swift
@@ -17,7 +16,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sriinnu.portpilot.network
-        PRODUCT_NAME: PortPilot Network
         PRODUCT_MODULE_NAME: PortPilot
         EXECUTABLE_NAME: PortPilot
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PORTPILOT_NETWORK_FILTER"

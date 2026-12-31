@@ -5,7 +5,6 @@ private let toolbarSelectionSpring = Animation.spring(response: 0.28, dampingFra
 // MARK: - Main Window Toolbar
 struct MainWindowToolbar: View {
     @ObservedObject private var appSettings = AppSettings.shared
-    @State private var showNetwork = false
 
     @Binding var searchText: String
     @ObservedObject var viewModel: PortViewModel
@@ -14,7 +13,6 @@ struct MainWindowToolbar: View {
     let isLoading: Bool
     let portCount: Int
     let totalCount: Int
-    @Binding var selectedMainTab: MainTab
 
     var body: some View {
         // The sidebar owns section nav, protocol filters, and services. The
@@ -35,32 +33,12 @@ struct MainWindowToolbar: View {
             .buttonStyle(.borderless)
             .help("Refresh ports")
 
-            Button { showNetwork = true } label: {
-                Label("Network", systemImage: "point.3.connected.trianglepath.dotted")
-            }
-            .buttonStyle(.borderless)
-            .help("Manage connections, policies, events and agent routes")
-            .themedSheet(isPresented: $showNetwork) { NetworkPanel(viewModel: viewModel) }
-
             ActivityButton(store: viewModel.activityRuns)
                 .buttonStyle(.borderless)
                 .labelStyle(.iconOnly)
 
-            if selectedMainTab == .ports {
-                ToolbarPortSummary(portCount: portCount, totalCount: totalCount)
-            } else if selectedMainTab == .security {
-                // Threat count doubles as the tab's live badge — same number
-                // as the sidebar, so two surfaces never disagree.
-                Text("\(viewModel.threatMonitor.findings.count) findings")
-                    .font(appSettings.appFont(size: 12, weight: .semibold))
-                    .foregroundColor(viewModel.threatMonitor.findings.isEmpty ? .secondary : Theme.Severity.color(for: viewModel.threatMonitor.assessment?.highestSeverity ?? .warning))
-            } else {
-                Text("Schedules")
-                    .font(appSettings.appFont(size: 12, weight: .semibold))
-                    .foregroundColor(.primary)
-            }
+            ToolbarPortSummary(portCount: portCount, totalCount: totalCount)
 
-            // Hide system processes — the one filter that isn't in the sidebar.
             Button {
                 withAnimation(toolbarSelectionSpring) {
                     viewModel.hideSystemProcesses.toggle()
@@ -134,15 +112,7 @@ struct MainWindowToolbar: View {
         .background(Theme.Surface.windowBackground)
     }
 
-    /// Search prompt follows the tab — a stale "Search cronjobs…" on the
-    /// Security page would promise filtering the page doesn't do.
-    private var searchPrompt: String {
-        switch selectedMainTab {
-        case .ports: return "Search ports, processes..."
-        case .schedules: return "Search cronjobs..."
-        case .security: return "Search ports, processes..."
-        }
-    }
+    private var searchPrompt: String { "Search ports or processes" }
 }
 
 // MARK: - Port Summary

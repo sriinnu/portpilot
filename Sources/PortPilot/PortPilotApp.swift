@@ -9,7 +9,7 @@ enum PortPilotLauncher {
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
-        app.run()
+        withExtendedLifetime(delegate) { app.run() }
     }
 }
 
@@ -73,12 +73,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         setupAutoRefreshTimer()
+
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let login = event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
+        let service = event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsServiceItem)) != nil
+        if Self.showOverviewAtLaunch(login: login, service: service) {
+            openMainWindow(destination: .overview)
+        }
+    }
+
+    static func showOverviewAtLaunch(login: Bool, service: Bool) -> Bool {
+        !login && !service
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openMainWindow(destination: .overview)
+        return false
     }
 
     // MARK: - Main Window
 
     @objc private func handleOpenMainWindow(_ notification: Notification) {
-        openMainWindow(destination: notification.object as? MainTab)
+        openMainWindow(destination: notification.object as? MainTab ?? .overview)
     }
 
     @objc private func handleOpenSecurityCenter() {

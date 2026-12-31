@@ -29,7 +29,17 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
     @Published private(set) var siteSubjects: [FilterSubject] = []
     @Published private(set) var accountActive = false
     @Published private(set) var subjectAvailable = true
-    @Published var status = "Connect to an enabled filter, or request macOS approval."
+    enum Setup: String {
+        case unknown = "Not checked"
+        case missing = "Setup needed"
+        case disabled = "Disabled"
+        case enabled = "Enabled in macOS"
+        case incompatible = "Configuration conflict"
+        case unavailable = "Status unavailable"
+    }
+
+    @Published private(set) var setup = Setup.unknown
+    @Published var status = "No provider connection confirmed."
     @Published var receipts: [FilterReceipt] = []
     @Published var pending = false
     @Published var connected = false
@@ -44,7 +54,61 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
         super.init()
     }
 
+    // A saved preference is not a provider receipt. This inspection must never
+    // install, authorize, enable, or connect to anything.
+    func inspect(_ manager: FilterPreferences = NEFilterManager.shared()) async {
+        guard !connected, !pending else { return }
+        pending = true
+        status = "Reading filter configuration…"
+        let current = sequence
+        defer { if current == sequence { pending = false } }
+        do {
+            try await manager.loadFromPreferences()
+            guard current == sequence else { return }
+            guard let match = manager.providerConfiguration else {
+                setup = .missing
+                status = "Enable the filter and approve PortPilot in macOS to apply rules to your apps."
+                return
+            }
+            guard match.filterDataProviderBundleIdentifier == FilterIdentity.provider, match.filterSockets else {
+                setup = .incompatible
+                status = "The saved filter has a different provider or no socket coverage. Review it in System Settings."
+                return
+            }
+            setup = manager.isEnabled ? .enabled : .disabled
+            status = manager.isEnabled
+                ? "Connect to the provider to check and manage rules."
+                : "Enable the filter to check new connections from your apps."
+        } catch {
+            guard current == sequence else { return }
+            setup = .unavailable
+            status = Self.diagnostic(error, action: "read the filter settings")
+        }
+    }
+
+    static func diagnostic(_ error: Error, action: String) -> String {
+        let detail = error as NSError
+        let cause: String
+        if detail.domain == OSSystemExtensionErrorDomain {
+            // OSSystemExtensionErrorCode values from SystemExtensions.h.
+            switch detail.code {
+            case 2: cause = "This build lacks a required entitlement. Use a correctly provisioned build."
+            case 3: cause = "Open PortPilot from Applications and try again."
+            case 4...7: cause = "macOS couldn’t identify the embedded filter. Check the installed app bundle."
+            case 8, 9: cause = "macOS rejected the extension. Check signing, provisioning and notarization."
+            case 10: cause = "System policy forbids this extension. Contact your Mac administrator."
+            case 11, 12: cause = "The request was cancelled or replaced. Check the filter status before retrying."
+            case 13: cause = "Approve PortPilot in System Settings, then retry."
+            default: cause = detail.localizedDescription
+            }
+        } else {
+            cause = detail.localizedDescription
+        }
+        return "Couldn’t \(action). \(cause) (\(detail.domain) \(detail.code))"
+    }
+
     func activate() {
+        guard !pending, !connected, setup != .incompatible else { return }
         guard FilterIdentity.team != nil else {
             status = "This build needs a signed and provisioned system extension."
             return
@@ -65,7 +129,7 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
     nonisolated func requestNeedsUserApproval(_ request: OSSystemExtensionRequest) {
         Task { @MainActor in
             guard self.request === request else { return }
-            status = "Approve PortPilot in System Settings to continue."
+            status = "Waiting for approval. In System Settings, find Network Extensions and allow PortPilot. Then review the filter prompt."
         }
     }
 
@@ -83,7 +147,7 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
             guard self.request === request else { return }
             self.request = nil
             pending = false
-            status = error.localizedDescription
+            status = Self.diagnostic(error, action: "activate the extension")
         }
     }
 
@@ -129,19 +193,25 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
                 guard manager.isEnabled == enable, let saved = manager.providerConfiguration,
                       saved.filterDataProviderBundleIdentifier == FilterIdentity.provider,
                       !enable || saved.filterSockets else {
+                    setup = .unavailable
                     status = "macOS hasn’t confirmed this change. Check the filter in System Settings."
                     return
                 }
                 updatingPreferences = false
                 pending = false
+                setup = enable ? .enabled : .disabled
                 if enable {
                     connect()
                 } else {
+                    Self.siteSession.setup = .disabled
                     Self.siteSession.disconnect("Filter disabled. Site controller disconnected.")
                     disconnect("Filter disabled. The extension remains installed.")
                 }
             } catch {
-                if current == sequence { status = error.localizedDescription }
+                if current == sequence {
+                    setup = .unavailable
+                    status = Self.diagnostic(error, action: enable ? "enable the filter" : "disable the filter")
+                }
             }
         }
     }
@@ -160,7 +230,11 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
         guard connection == nil, !pending else { return }
         guard let service = FilterIdentity.service else { status = "This build has no signing team."; return }
         let channel = NSXPCConnection(machServiceName: service, options: .privileged)
-        guard FilterIdentity.require(FilterIdentity.provider, on: channel) else { return }
+        guard FilterIdentity.require(FilterIdentity.provider, on: channel) else {
+            status = "Couldn’t verify the provider identity. Check the signed app."
+            return
+        }
+        status = "Waiting for a reply from the provider…"
         start(channel)
     }
 
@@ -224,7 +298,7 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
                     } else {
                         self.subjectAvailable = result.accepted
                     }
-                    self.status = "Connected · Account \(account ? "on" : "off") · \(subjects.count) process lists"
+                    self.status = "Provider connected · Account rules \(account ? "active" : "off") · \(subjects.count) process lists"
                 } else {
                     if command != nil {
                         self.refusal = result.accepted ? nil : "Rule refused. Check process ownership, scope and the 64-rule limit."

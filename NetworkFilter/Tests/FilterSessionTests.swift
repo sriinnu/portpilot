@@ -1,3 +1,4 @@
+import SystemExtensions
 import Foundation
 import NetworkExtension
 import XCTest
@@ -100,6 +101,34 @@ final class FilterSessionTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(5))
         }
         XCTAssertFalse(client.pending, "No reply", file: file, line: line)
+    }
+
+    @MainActor func testFilterInspectionDistinguishesApprovalFromLiveReceiptsWithoutSaving() async {
+        let client = FilterClient(.sites)
+        let preferences = FixturePreferences()
+        await client.inspect(preferences)
+        XCTAssertEqual(client.setup, .enabled)
+        XCTAssertFalse(client.connected)
+        XCTAssertFalse(client.pending)
+        preferences.isEnabled = false
+        await client.inspect(preferences)
+        XCTAssertEqual(client.setup, .disabled)
+        preferences.providerConfiguration?.filterSockets = false
+        await client.inspect(preferences)
+        XCTAssertEqual(client.setup, .incompatible)
+        preferences.providerConfiguration = nil
+        await client.inspect(preferences)
+        XCTAssertEqual(client.setup, .missing)
+        XCTAssertEqual(preferences.saves, 0)
+        XCTAssertEqual(preferences.loads, 4)
+    }
+
+    @MainActor func testActivationErrorsIncludeFailureStageAndSystemCode() {
+        let error = NSError(domain: OSSystemExtensionErrorDomain, code: 9)
+        let message = FilterClient.diagnostic(error, action: "activate the extension")
+        XCTAssertTrue(message.contains("activate the extension"))
+        XCTAssertTrue(message.contains("notarization"))
+        XCTAssertTrue(message.contains("9"))
     }
 
     @MainActor func testHostReadsHoldsDropsAndReleaseFromProvider() async throws {

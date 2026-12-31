@@ -16,6 +16,17 @@ It is not an antivirus, endpoint security replacement, full protocol/payload ins
 system-wide firewall, privileged service manager, or authenticated remote-administration API.
 Keep existing OS, firewall, and endpoint protections enabled.
 
+Overview maps estimated peer countries with local IP ranges. Listening
+ports help estimate direction, but snapshots cannot establish physical
+location, connection origin or VPN routing. The offline link check does
+not visit websites. Website Inspector and remote preview each require
+explicit confirmation and a Cloudflare account for remote work. Cloudflare
+receives the reviewed URL and the requester's IP. Anyone with the unlisted
+scan ID can view the report. PortPilot displays connection metadata or a
+read-only screenshot, with no local website rendering or direct-site retry.
+Personalized links may identify
+the requester and visits can have side effects.
+
 Scheduled launch agents from `~/Library/LaunchAgents` are listed read-only. PortPilot
 does not load, unload, run or edit them, and does not read their environment variables.
 

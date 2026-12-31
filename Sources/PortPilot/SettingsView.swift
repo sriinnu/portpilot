@@ -1223,31 +1223,18 @@ struct AboutSettingsView: View {
             }
             .padding(.top, 4)
 
-            // Sponsor button
-            Button {
-                if let url = URL(string: "https://github.com/sponsors/sriinnu") {
-                    NSWorkspace.shared.open(url)
+            HStack(spacing: 12) {
+                Link(destination: PortPilotCommunity.project) {
+                    Label("Star on GitHub", systemImage: "star")
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 12))
-                    Text("Sponsor PortPilot")
-                        .font(.system(size: 13, weight: .medium))
+                .help("Open the PortPilot repository and choose Star on GitHub")
+                Link(destination: PortPilotCommunity.sponsor) {
+                    Label("Sponsor PortPilot", systemImage: "heart.fill")
                 }
-                .foregroundColor(.white)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-                .background(
-                    Capsule()
-                        .fill(LinearGradient(
-                            colors: [Theme.Action.sponsors, Theme.Action.sponsors.opacity(0.8)],
-                            startPoint: .leading, endPoint: .trailing
-                        ))
-                )
+                .foregroundStyle(Theme.Action.sponsors)
+                .help("Open GitHub Sponsors for sriinnu")
             }
-            .buttonStyle(.plain)
-            .onHover { h in if h { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() } }
+            .buttonStyle(.bordered)
             .padding(.top, 4)
 
             Text(copyrightText)

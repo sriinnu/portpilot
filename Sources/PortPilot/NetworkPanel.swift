@@ -6,59 +6,71 @@ struct NetworkPanel: View {
     @State private var selected: UUID?
     @State private var newRoute = false
     @State private var showingSites = false
-    #if PORTPILOT_NETWORK_FILTER
-    @State private var processPolicies = false
-    #endif
     @State private var search = ConnectionSearch()
+    let onSelect: (UUID?) -> Void
+    let openFirewall: (() -> Void)?
 
-    init(viewModel: PortViewModel, listener: UUID? = nil) {
+    init(viewModel: PortViewModel, listener: UUID? = nil, filter: ConnectionSearch = ConnectionSearch(),
+         onSelect: @escaping (UUID?) -> Void = { _ in }, openFirewall: (() -> Void)? = nil) {
         self.viewModel = viewModel
+        self.openFirewall = openFirewall
+        self.onSelect = onSelect
         _selected = State(initialValue: listener)
+        _search = State(initialValue: filter)
     }
+
+    private var sessions: [ProxySession] { viewModel.proxySessions }
+    private var active: ProxySession? { sessions.first { $0.id == selected } }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Label("Network", systemImage: "network").font(.title2.bold())
+            HStack(spacing: 12) {
+                Text("Connections").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 ActivityButton(store: viewModel.activityRuns)
-                Button { showingSites = true } label: { Label("Site firewall…", systemImage: "shield.lefthalf.filled") }
-                    .themedSheet(isPresented: $showingSites) {
-                        SiteFirewallPanel(viewModel: viewModel, selected: selected) { selected = $0 }
+                if let openFirewall {
+                    if active?.agentRoute != nil {
+                        Button(action: openFirewall) { Label("Route rules", systemImage: MainTab.firewall.symbol) }
                     }
-                #if PORTPILOT_NETWORK_FILTER
-                Button("Process policies…") { processPolicies = true }
-                    .themedSheet(isPresented: $processPolicies) { FilterControls(viewModel: viewModel) }
-                #endif
-                Button("New agent route…") { newRoute = true }
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }.padding()
-            Divider()
-            HStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        row("Mac connections", "Snapshot", icon: "desktopcomputer", id: nil)
-                        Text("MANAGED").font(.caption.bold()).foregroundStyle(.secondary).padding(.top)
-                        if viewModel.proxySessions.isEmpty {
-                            Text("Start Quick Proxy from a port or create an agent route here.")
-                                .foregroundStyle(.secondary).font(.callout)
-                        }
-                        ForEach(viewModel.proxySessions) { session in
-                            row(session.agentRoute?.name ?? "Quick Proxy",
-                                session.isActive ? ":\(session.listenPort)  →  :\(session.targetPort)" : "Starting…",
-                                icon: session.agentRoute == nil ? "arrow.left.arrow.right" : "terminal", id: session.id)
-                        }
-                    }.padding(12)
-                }.frame(width: 198).background(Theme.Surface.chromeTint)
-                Divider()
-                if let session = viewModel.proxySessions.first(where: { $0.id == selected }) {
-                    RelayPanel(viewModel: viewModel, session: session).id(session.id).padding()
                 } else {
-                    macConnections.padding()
+                    Button { showingSites = true } label: { Label("Firewall", systemImage: MainTab.firewall.symbol) }
+                }
+                Button { newRoute = true } label: { Label("New route", systemImage: "plus") }
+                    .buttonStyle(.borderedProminent)
+                if openFirewall == nil { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
+            }.padding(.horizontal, 20).padding(.vertical, 14)
+            Divider()
+            GeometryReader { space in
+                if space.size.width >= 880 {
+                    HStack(spacing: 0) {
+                        routeList.frame(width: 212)
+                        Divider()
+                        detail
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        if !sessions.isEmpty {
+                            Picker("View", selection: $selected) {
+                                Text("Mac connections").tag(UUID?.none)
+                                ForEach(sessions) { session in
+                                    Text(session.agentRoute?.name ?? "Quick Proxy · \(String(session.listenPort))")
+                                        .tag(Optional(session.id))
+                                }
+                            }.padding(.horizontal, 18).padding(.top, 12)
+                        }
+                        detail
+                    }
                 }
             }
         }
-        .frame(width: 900, height: 565)
+        .frame(width: openFirewall == nil ? 920 : nil, height: openFirewall == nil ? 600 : nil)
+        .onChange(of: selected) { onSelect($0) }
+        .onChange(of: sessions.map(\.id)) { ids in
+            if let selected, !ids.contains(selected) { self.selected = nil }
+        }
+        .themedSheet(isPresented: $showingSites) {
+            SiteFirewallPanel(viewModel: viewModel, selected: selected) { selected = $0 }
+        }
         .themedSheet(isPresented: $newRoute) {
             NewAgentRoute { session in
                 viewModel.proxySessions.append(session)
@@ -66,6 +78,34 @@ struct NetworkPanel: View {
                 newRoute = false
             }
         }
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let active {
+            RelayPanel(viewModel: viewModel, session: active).id(active.id).padding(18)
+        } else {
+            macConnections.padding(18)
+        }
+    }
+
+    private var routeList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                row("Mac connections", "Recent snapshot", icon: "desktopcomputer", id: nil)
+                Divider().padding(.vertical, 4)
+                Text("Local routes").font(.headline).padding(.horizontal, 8)
+                if sessions.isEmpty {
+                    Text("No routes yet").font(.callout.bold()).padding(.horizontal, 8)
+                    Text("Use New route for a local proxy, or Quick Proxy on a listening port.")
+                        .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 8)
+                }
+                ForEach(sessions) { session in
+                    row(session.agentRoute?.name ?? "Quick Proxy",
+                        session.isActive ? ":\(session.listenPort)  →  :\(session.targetPort)" : "Starting…",
+                        icon: session.agentRoute == nil ? "arrow.left.arrow.right" : "terminal", id: session.id)
+                }
+            }.padding(12)
+        }.background(Theme.Surface.chromeTint)
     }
 
     private func row(_ title: String, _ detail: String, icon: String, id: UUID?) -> some View {
@@ -96,6 +136,12 @@ struct NetworkPanel: View {
                                loading: viewModel.isLoadingAllConnections,
                                failure: viewModel.allConnectionsError, search: $search) {
             viewModel.refreshAllConnections()
+        } inspect: { connection in
+            if let proxy = viewModel.proxySessions.first(where: { connection.localAddress == "127.0.0.1:\($0.listenPort)" &&
+                $0.isActive && $0.inspection != .off && connection.pid == ProcessInfo.processInfo.processIdentifier }) {
+                return { selected = proxy.id }
+            }
+            return nil
         }.onAppear {
             if !viewModel.isLoadingAllConnections && viewModel.lastSuccessfulAllConnectionsRefresh == nil {
                 viewModel.refreshAllConnections()
@@ -141,6 +187,7 @@ struct ConnectionSnapshotView: View {
     let failure: String?
     @Binding var search: ConnectionSearch
     let refresh: () -> Void
+    let inspect: (EstablishedConnection) -> (() -> Void)?
     @State private var selectedID: EstablishedConnection.ID?
 
     var body: some View {
@@ -152,7 +199,7 @@ struct ConnectionSnapshotView: View {
                 if loading { ProgressView().controlSize(.small).accessibilityLabel("Refreshing connections") }
                 Button("Refresh", action: refresh).disabled(loading).keyboardShortcut("r", modifiers: .command)
             }
-            Text("Sampled TCP connections. An alert-list match flags a connection for review. It does not block traffic.")
+            Text("Select a TCP connection for details. Alert matches flag traffic for review.")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Picker("Search by", selection: $search.field) {
@@ -180,9 +227,9 @@ struct ConnectionSnapshotView: View {
                         Text(connection.processName).lineLimit(2).help(connection.processName)
                         Text("PID \(String(connection.pid))").font(.callout).foregroundStyle(.secondary)
                     }.frame(width: 146, alignment: .leading)
-                    Text("\(connection.localAddress)  →  \(connection.remoteAddress)")
-                        .font(.callout.monospaced()).textSelection(.enabled)
-                        .accessibilityLabel("Local \(connection.localAddress), remote \(connection.remoteAddress)")
+                    endpoint(connection.localAddress, label: "Local")
+                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    endpoint(connection.remoteAddress, label: "Remote")
                     if connection.isBlocklisted {
                         Spacer(minLength: 0)
                         Label("Alert match", systemImage: "flag.fill").font(.callout).fixedSize()
@@ -197,7 +244,31 @@ struct ConnectionSnapshotView: View {
                     else { Text("No matches for these filters.") }
                 }
             }
+            if let connection = results.first(where: { $0.id == selectedID }) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Local  \(connection.localAddress)    •    Remote  \(connection.remoteAddress)")
+                        .font(.callout.monospaced()).textSelection(.enabled)
+                    Label("TLS unknown. A TCP socket alone cannot confirm encryption or show a certificate.",
+                          systemImage: "lock.shield").font(.callout).foregroundStyle(.secondary)
+                    if let open = inspect(connection) {
+                        Button("Open this listener → Requests for recorded handshakes", action: open)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+    }
+
+    private func endpoint(_ address: String, label: String) -> some View {
+        let port = ConnectionSearch.port(address)
+        let host = port == nil ? address : String(address[..<(address.lastIndex(of: ":") ?? address.endIndex)])
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Text(label).foregroundStyle(.secondary)
+                Text(port.map { "Port " + String($0) } ?? "Port unknown").fontWeight(.semibold)
+            }.font(.caption)
+            Text(verbatim: host).lineLimit(1).truncationMode(.middle).font(.callout.monospaced())
+        }.frame(maxWidth: .infinity, alignment: .leading)
+        .help(address).accessibilityElement(children: .combine)
     }
 }
 
@@ -212,15 +283,15 @@ struct NewAgentRoute: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("New agent route", systemImage: "terminal").font(.title2.bold())
-            Text("Use an existing, trusted proxy on this Mac. Open a separate Terminal for each route. Only clients that honor proxy variables use it.")
+            Label("New proxy route", systemImage: "terminal").font(.title2.bold())
+            Text("Use the local SOCKS5 or HTTP CONNECT port from your VPN or proxy app. Start the route, then choose Open Terminal. Only clients that use the proxy variables follow it.")
             Form {
-                TextField("Route name", text: $name, prompt: Text("Japan · agent 2"))
+                TextField("Route name", text: $name, prompt: Text("Work terminal"))
                 Picker("Gateway type", selection: $gateway) {
                     ForEach(AgentRoute.Gateway.allCases, id: \.self) { Text($0.rawValue) }
                 }
-                TextField("Gateway on 127.0.0.1", text: $gatewayPort, prompt: Text("Port of your existing proxy"))
-                TextField("PortPilot on 127.0.0.1", text: $listenPort, prompt: Text("Unused port, 1024–65535"))
+                TextField("Proxy port on 127.0.0.1", text: $gatewayPort, prompt: Text("Port of your existing proxy"))
+                TextField("Listen port on 127.0.0.1", text: $listenPort, prompt: Text("Unused port, 1024–65535"))
             }
             Text("Any local process can use this listener. Keep gateway authentication enabled. PortPilot doesn’t verify the exit country, tunnel DNS for all apps or prevent direct connections.")
                 .font(.callout).foregroundStyle(.secondary)

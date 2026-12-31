@@ -132,6 +132,9 @@ def bundle_architectures(contents, bundle, team):
             raise ValueError("Mach service name does not match signed peer expectations")
         if extension["NEProviderClasses"].get("com.apple.networkextension.filter-data") != "PortPilotFilter.FilterProvider":
             raise ValueError("unexpected filter data provider class")
+    elif (contents.parent.name != "PortPilot.app" or info.get("CFBundleName") != "PortPilot"
+          or info.get("CFBundleDisplayName", "PortPilot") != "PortPilot"):
+        raise ValueError("expected PortPilot.app with the display name PortPilot")
     elif not info.get("NSSystemExtensionUsageDescription", "").strip():
         raise ValueError("missing system extension usage description")
     architectures = set(run("/usr/bin/lipo", "-archs", contents / "MacOS" / executable).decode().split())

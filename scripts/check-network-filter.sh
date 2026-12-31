@@ -45,9 +45,11 @@ xcodebuild -project "$project" -scheme PortPilot -configuration "$configuration"
     exit 1
 }
 
-host="$work/dd/Build/Products/$configuration/PortPilot Network.app/Contents"
+host="$work/dd/Build/Products/$configuration/PortPilot.app/Contents"
 provider="$host/Library/SystemExtensions/com.sriinnu.portpilot.network.filter.systemextension/Contents"
 test -x "$host/MacOS/PortPilot"
+test "$(plutil -extract CFBundleName raw "$host/Info.plist")" = PortPilot
+test "$(plutil -extract CFBundleIdentifier raw "$host/Info.plist")" = com.sriinnu.portpilot.network
 test -x "$provider/MacOS/com.sriinnu.portpilot.network.filter"
 test "$(plutil -extract CFBundleIdentifier raw "$provider/Info.plist")" = com.sriinnu.portpilot.network.filter
 test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.system-extension.install' "$work/NetworkFilter/Host.entitlements")" = true

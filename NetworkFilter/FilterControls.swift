@@ -23,6 +23,53 @@ private struct ProcessRow: Identifiable {
     }
 }
 
+/// Keep setup separate from live receipts. Reading the preference never enables the filter.
+private struct FilterSetup: View {
+    @ObservedObject var client: FilterClient
+    @State private var enable = false
+    @State private var settingsFailed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Label("Mac filter", systemImage: "shield").font(.headline)
+                Text(client.setup.rawValue).foregroundStyle(.secondary)
+                Spacer()
+                Button("Check status") { Task { await client.inspect() } }.disabled(client.pending)
+                if client.setup == .enabled {
+                    Button("Connect") { client.connect() }.buttonStyle(.borderedProminent).disabled(client.pending)
+                } else if client.setup != .incompatible {
+                    Button("Enable filter…") { enable = true }.buttonStyle(.borderedProminent).disabled(client.pending)
+                }
+            }
+            Text(client.status).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            HStack(spacing: 12) {
+                if client.pending { ProgressView().controlSize(.small) }
+                Button("Open extension settings…") {
+                    let pane: String
+                    if #available(macOS 15, *) { pane = "com.apple.LoginItems-Settings.extension" }
+                    else { pane = "com.apple.settings.PrivacySecurity.extension" }
+                    settingsFailed = !NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:" + pane)!)
+                }
+                if client.setup == .enabled {
+                    Button("Request activation again…") { enable = true }.disabled(client.pending)
+                }
+            }
+            if settingsFailed { Text("Search System Settings for Network Extensions.").foregroundStyle(.secondary) }
+        }
+        .padding(14).background(Theme.Surface.chromeTint, in: RoundedRectangle(cornerRadius: 12))
+        .task {
+            if client.setup == .unknown { await client.inspect() }
+        }
+        .confirmationDialog("Enable the Mac network filter?", isPresented: $enable, titleVisibility: .visible) {
+            Button("Request macOS approval") { client.activate() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The extension can inspect new connections across this Mac. macOS may ask you to approve the extension and the network filter separately. Enabling alone adds no block rules.")
+        }
+    }
+}
+
 struct SystemSiteControls: View {
     @ObservedObject var viewModel: PortViewModel
     @ObservedObject private var client = FilterClient.siteSession
@@ -37,10 +84,12 @@ struct SystemSiteControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                if client.connected {
+            if client.connected {
+                HStack {
                     Button("\(target)…") { query = ""; choosing = true }.lineLimit(1).help(target)
                         .accessibilityLabel("Choose site policy scope").accessibilityValue(target)
+                    Text(client.status).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
                     Button("Disconnect…") { disconnecting = true }
                         .confirmationDialog("Disconnect and release all site rules?", isPresented: $disconnecting,
                                             titleVisibility: .visible) {
@@ -48,12 +97,10 @@ struct SystemSiteControls: View {
                                 client.disconnect("Disconnected. The system extension stays installed.")
                             }
                         }
-                } else {
-                    Button("Enable filter…") { client.activate() }
-                    Button("Connect") { client.connect() }
-                }
-                Text(client.status).font(.caption).foregroundStyle(.secondary)
-            }.disabled(client.pending)
+                }.disabled(client.pending)
+            } else {
+                FilterSetup(client: client)
+            }
             if let refusal = client.refusal { NetworkNotice(message: refusal) }
             Text("Only new outbound sockets with a visible hostname are checked. Account blocks apply first. A process policy ends when that process exits. Existing connections stay open.")
             if client.connected && !client.subjectAvailable {
@@ -63,9 +110,14 @@ struct SystemSiteControls: View {
                     client.send(site: $0)
                 }.id(client.siteSubject)
             } else {
-                Text("Connect to the approved filter to manage site rules. Disable the filter in Process policies.")
+                HStack {
+                    Text("No Mac site rules confirmed").font(.headline)
+                    Spacer()
+                    OfflineProfilesButton()
+                }
+                Text("Saved profiles apply only after you load them on a connected filter or route.")
                     .foregroundStyle(.secondary)
-                OfflineProfilesButton()
+                SiteRuleLab()
             }
             Spacer(minLength: 0)
         }
@@ -153,18 +205,15 @@ struct FilterControls: View {
             Text("Applies to new outbound socket flows from a matching process you own. Existing connections, helper processes and unattributed traffic are unaffected. Payloads stay private.")
             Text("Pause holds up to 64 flows across rules for 30 seconds. Excess flows are allowed. Blocking drops new and held flows for 5 minutes. Closing this panel releases these rules and holds. Site firewall policies stay active.")
                 .font(.callout).foregroundStyle(.secondary)
+            if !client.connected { FilterSetup(client: client) }
             HStack {
-                if !client.connected {
-                    Button("Enable filter…") { client.activate() }
-                    Button("Connect") { client.connect() }
-                }
                 Button("Disable filter…") { disabling = true }
                     .confirmationDialog("Disable the macOS filter?", isPresented: $disabling, titleVisibility: .visible) {
                         Button("Disable filter", role: .destructive) { client.configure(enable: false) }
                     } message: {
                         Text("This releases process policies and all macOS site rules. Site rules on agent routes stay active.")
                     }
-                Text(client.status).font(.callout).lineLimit(2).help(client.status)
+                if client.connected { Text(client.status).font(.callout).lineLimit(2).help(client.status) }
             }.disabled(client.pending)
             if let refusal = client.refusal { NetworkNotice(message: refusal) }
             if !client.receipts.isEmpty {
@@ -224,7 +273,7 @@ struct FilterControls: View {
                 if rows.isEmpty { ProcessListStatus(viewModel: viewModel, filtered: !query.isEmpty) }
             }
         }
-        .padding(22).frame(width: 740, height: 605)
+        .padding(20).frame(width: 760, height: 645)
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)

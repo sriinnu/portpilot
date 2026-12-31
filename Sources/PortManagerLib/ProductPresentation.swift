@@ -166,12 +166,14 @@ struct ConnectionSearch: Equatable {
 
     // lsof prints IPv6 endpoints as [address]:port. A bare IPv6 suffix
     // must not be interpreted as a port number.
-    private static func port(_ endpoint: String) -> Int? {
+    static func port(_ endpoint: String) -> Int? {
         guard let colon = endpoint.lastIndex(of: ":"), colon != endpoint.startIndex else { return nil }
         let host = endpoint[..<colon]
         guard host.first == "[" ? host.last == "]" : !host.contains(":") else { return nil }
         let suffix = endpoint[endpoint.index(after: colon)...]
-        return suffix.utf8.allSatisfy { (48...57).contains($0) } ? Int(suffix) : nil
+        guard suffix.utf8.allSatisfy({ (48...57).contains($0) }),
+              let value = Int(suffix), (1...65535).contains(value) else { return nil }
+        return value
     }
 }
 

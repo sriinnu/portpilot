@@ -105,6 +105,38 @@ private enum MenuBarRefreshRegression {
             print("PASS \(passed) native discovery-failure checks")
             return
         }
+        let canvas = CGSize(width: 300, height: 150)
+        let zoomed = MapViewport().changed(factor: 30, translation: CGSize(width: -5000, height: 5000), within: canvas)
+        try check(zoomed.zoom == 8 && zoomed.offset == CGSize(width: -1050, height: 525) &&
+                  zoomed.changed(factor: 0.1, within: canvas) == MapViewport(),
+                  "country zoom and pan clamp at map bounds and reset at full extent")
+        try check(AppDelegate.showOverviewAtLaunch(login: false, service: false) &&
+                  !AppDelegate.showOverviewAtLaunch(login: true, service: false) &&
+                  !AppDelegate.showOverviewAtLaunch(login: false, service: true),
+                  "manual launch shows Overview and automatic launches stay quiet")
+        try check(MainWindowNavigation().selectedTab == .overview && MainTab.allCases.first == .overview,
+                  "the workspace opens on Overview")
+        let endpoints = ["127.0.0.1:8000", "[::1]:443", "127.0.0.1:8000", "2001:db8::1", "127.0.0.1:9000"]
+        let snapshot = endpoints.map {
+            EstablishedConnection(localAddress: "127.0.0.1:3030", remoteAddress: $0, state: "ESTABLISHED",
+                                  pid: 123, processName: "Example", user: "fixture")
+        }
+        let nodes = ConnectionMap.Node.ranked(snapshot)
+        try check(nodes.map(\.id) == [8000, 443, 9000] && nodes.map(\.count) == [2, 1, 1],
+                  "the schematic ranks observed remote ports and ignores ambiguous suffixes")
+        try check(nodes.allSatisfy {
+            ConnectionSearch(field: .remote, query: String($0.id)).results(in: snapshot).count == $0.count
+        }, "every map destination opens the corresponding connection filter")
+        try check(MainTab.networkTools == [.network, .firewall, .vpn],
+                  "network, firewall and VPN are reachable directly from the menu bar")
+        try check(MainTab.networkTools.allSatisfy { tab in
+            MainTab.allCases.contains(tab) && NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil) != nil
+        }, "network shortcuts have visible icons and workspace destinations")
+        try check(VPNService.status(.invalid) == .unknown, "unavailable VPN status stays unknown")
+        try check(VPNService.status(.connecting) == .connecting &&
+                  VPNService.status(.disconnecting) == .disconnecting, "pending VPN changes stay distinct")
+        try check(VPNService.status(.connected) == .connected &&
+                  VPNService.status(.disconnected) == .disconnected, "VPN reflects the system connection status")
         try check(PortViewModel.combinedAlertState(
             connectionCritical: false, connectionWarning: false, connectionDegraded: false,
             threatStatus: .degraded, threatSeverity: .critical

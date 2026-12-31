@@ -34,8 +34,9 @@ struct MenuBarDropdownView: View {
                 HStack { Image(systemName: "exclamationmark.triangle"); Text(error).lineLimit(3); Spacer(); Button { viewModel.dismissError() } label: { Image(systemName: "xmark") }.accessibilityLabel("Dismiss error") }
                     .font(interfaceFont(size: 10)).foregroundStyle(Theme.Status.error).padding(12).background(Theme.Status.error.opacity(0.1))
             }
-            searchField
+            networkTools
             tabs
+            if pane == .ports { searchField.padding(.top, 10) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if pane == .ports { listeners }
@@ -68,21 +69,25 @@ struct MenuBarDropdownView: View {
             if direction == .shell { Text("❯_").font(interfaceFont(size: 25, design: .monospaced)).foregroundStyle(Theme.paletteAccent) }
             else { PortPilotMark().frame(width: 23, height: 23).padding(9).background(Theme.paletteAccent.opacity(0.13), in: RoundedRectangle(cornerRadius: direction.radius)).foregroundStyle(Theme.paletteAccent) }
             VStack(alignment: .leading, spacing: 5) {
-                PortPilotIdentity(compact: true)
-                Text(direction == .play ? "Hey, local host." : direction == .orbit ? "Your local observatory." : direction == .shell ? "interactive / local" : direction.rawValue + " / local session")
+                Text("PortPilot").font(interfaceFont(size: 16, weight: .semibold))
+                Text("Listening ports · this Mac")
                     .font(interfaceFont(size: 9)).foregroundStyle(.secondary)
             }
             Spacer()
+            Button { open(.overview) } label: { Label("Overview", systemImage: MainTab.overview.symbol) }
+                .buttonStyle(.borderedProminent).controlSize(.small)
+                .help("Open Overview (⌘O)")
             Menu {
                 Picker("Interface", selection: $settings.visualTheme) { ForEach(VisualTheme.allCases) { Text("\($0.number) / \($0.rawValue)").tag($0) } }
                 Divider()
                 Button("Settings") { onDismiss(); onOpenSettings() }
-                Button("Support PortPilot") { onDismiss(); onSponsors() }
+                Button("Star on GitHub", action: openProject)
+                Button("Sponsor PortPilot") { onDismiss(); onSponsors() }
                 Divider()
                 Button("Quit PortPilot", action: onQuit)
             } label: { Image(systemName: "ellipsis").frame(width: 26, height: 26) }
             .menuStyle(.borderlessButton).frame(width: 26).help("Interface, settings, and app actions")
-            VStack(spacing: 1) { Text("\(viewModel.ports.count)").font(interfaceFont(size: 25, weight: .light)); Text("TRACKED").font(interfaceFont(size: 9, design: .monospaced)).tracking(1) }.foregroundStyle(Theme.paletteAccent)
+            VStack(spacing: 1) { Text("\(viewModel.ports.count)").font(interfaceFont(size: 25, weight: .light)); Text("PORTS").font(interfaceFont(size: 9, design: .monospaced)).tracking(1) }.foregroundStyle(Theme.paletteAccent)
         }.padding(.horizontal, 19).padding(.top, 21).padding(.bottom, 17)
     }
 
@@ -96,9 +101,28 @@ struct MenuBarDropdownView: View {
             .overlay(RoundedRectangle(cornerRadius: direction.radius).strokeBorder(Color.secondary.opacity(0.18))).padding(.horizontal, 17).padding(.bottom, 12)
     }
 
+    private var networkTools: some View {
+        HStack(spacing: 8) {
+            ForEach(MainTab.networkTools, id: \.self) { tab in
+                Button { open(tab) } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: tab.symbol).font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Theme.paletteAccent)
+                        Text(tab.rawValue).font(interfaceFont(size: 11, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    .background(Theme.Surface.controlBackground, in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open " + tab.rawValue)
+            }
+        }.padding(.horizontal, 17).padding(.bottom, 12)
+    }
+
     private var tabs: some View {
         HStack(spacing: 5) {
-            tab("Listeners", count: viewModel.ports.count, target: .ports)
+            tab("Ports", count: nil, target: .ports)
             MenuObservationTab(monitor: viewModel.threatMonitor, selected: pane == .security) { pane = .security }
             tab("Schedules", count: nil, target: .schedules)
         }.padding(.horizontal, 17).padding(.bottom, 10)
@@ -217,15 +241,19 @@ struct MenuBarDropdownView: View {
             }
             Divider()
             HStack {
-                Button { open(pane) } label: { HStack { Text("Open workspace"); Image(systemName: "arrow.right") } }.buttonStyle(.plain).foregroundStyle(Theme.paletteAccent)
+                Button { open(.overview) } label: { HStack { Text("Overview"); Image(systemName: "arrow.right") } }.buttonStyle(.plain).foregroundStyle(Theme.paletteAccent)
                 Spacer(); Text("⌘O").font(interfaceFont(size: 9, design: .monospaced)).foregroundStyle(.secondary)
                 Button { onDismiss(); onOpenSettings() } label: { Image(systemName: "gearshape") }.buttonStyle(.plain).help("Settings")
             }.font(interfaceFont(size: 11, weight: .medium))
             HStack {
-                PortPilotFooterLinks(onSupport: { onDismiss(); onSponsors() })
+                PortPilotFooterLinks(onSupport: { onDismiss(); onSponsors() }, onStar: openProject)
                 Spacer()
             }.padding(.top, 3)
         }.padding(.horizontal, 19).padding(.vertical, 13).background(Theme.Surface.chromeTint).overlay(alignment: .top) { Divider() }
+    }
+    private func openProject() {
+        onDismiss()
+        NSWorkspace.shared.open(PortPilotCommunity.project)
     }
     private func inspect(_ port: PortProcess) { viewModel.selectedPort = port; open(.ports) }
     private func open(_ tab: MainTab) {
@@ -240,7 +268,7 @@ private struct MenuObservationTab: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text("Observations \(monitor.findings.count)").font(.system(size: 9, weight: selected ? .semibold : .regular))
+            Text("Security \(monitor.findings.count)").font(.system(size: 9, weight: selected ? .semibold : .regular))
                 .padding(.vertical, 7).padding(.horizontal, 7).frame(maxWidth: .infinity)
                 .foregroundStyle(selected ? Theme.paletteAccent : .secondary)
                 .background(selected ? Theme.paletteAccent.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: AppSettings.shared.visualTheme.radius))

@@ -49,6 +49,15 @@
 		BC3000000000000000000008 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC3000000000000000000003 /* AppTheme.swift */; };
 		AC5000000000000000000008 /* ActivityMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5000000000000000000003 /* ActivityMap.swift */; };
 		BA9000000000000000000008 /* NetworkPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9000000000000000000003 /* NetworkPanel.swift */; };
+		AB2711000000000000000008 /* VPNWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2711000000000000000003 /* VPNWorkspace.swift */; };
+		AB27EE110300000000000001 /* WebsiteReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27EE110300000000000000 /* WebsiteReportView.swift */; };
+		AB27EE100200000000000001 /* WebsiteInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27EE100200000000000000 /* WebsiteInspector.swift */; };
+		AB27DD110000000000000001 /* RemotePreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27DD110000000000000000 /* RemotePreviewView.swift */; };
+		AB27DD0A0200000000000001 /* CountryMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27DD0A0200000000000000 /* CountryMap.swift */; };
+		AB27DD0F0000000000000001 /* CountryExplorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27DD0F0000000000000000 /* CountryExplorer.swift */; };
+		AB27CC000000000000000001 /* Overview.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27CC000000000000000000 /* Overview.swift */; };
+		AB27CC00000000000000000B /* ConnectionMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27CC00000000000000000A /* ConnectionMap.swift */; };
+		AB27CC000000000000000015 /* LinkCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27CC000000000000000014 /* LinkCheckView.swift */; };
 		02424985B3D3D0153B71C2E8 /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 950D3EAE1DAC9443D0979369 /* FavoritesManager.swift */; };
 		05310515E4BC93003B3D650C /* AlertState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67F6CE164D2E1BBC53B9C25 /* AlertState.swift */; };
 		0813736798DBF4D53B93BA16 /* ProtocolDonut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C9C58EDD11939BD17079DF5 /* ProtocolDonut.swift */; };
@@ -68,7 +77,19 @@
 		AB0000000000000000000012 /* ProcessSafety.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000011 /* ProcessSafety.swift */; };
 		AB0000000000000000000013 /* ProcessSafety.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000011 /* ProcessSafety.swift */; };
 		AB0000000000000000000022 /* ProductPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000021 /* ProductPresentation.swift */; };
+		AB27EE0E0100000000000001 /* WebsiteScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27EE0E0100000000000000 /* WebsiteScanner.swift */; };
+		AB27EE0D0000000000000001 /* WebsiteReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27EE0D0000000000000000 /* WebsiteReport.swift */; };
+		AB27DD100100000000000001 /* RemoteScreenshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27DD100100000000000000 /* RemoteScreenshot.swift */; };
+		AB27DD110100000000000001 /* EndpointCountries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27DD110100000000000000 /* EndpointCountries.swift */; };
+		AB27CC010000000000000001 /* LinkInspection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27CC010000000000000000 /* LinkInspection.swift */; };
+		AB27CC01000000000000000B /* TrafficSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27CC01000000000000000A /* TrafficSample.swift */; };
 		AB0000000000000000000023 /* ProductPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000021 /* ProductPresentation.swift */; };
+		AB27EE0E0100000000000002 /* WebsiteScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27EE0E0100000000000000 /* WebsiteScanner.swift */; };
+		AB27EE0D0000000000000002 /* WebsiteReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27EE0D0000000000000000 /* WebsiteReport.swift */; };
+		AB27DD100100000000000002 /* RemoteScreenshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27DD100100000000000000 /* RemoteScreenshot.swift */; };
+		AB27DD110100000000000002 /* EndpointCountries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27DD110100000000000000 /* EndpointCountries.swift */; };
+		AB27CC010000000000000002 /* LinkInspection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27CC010000000000000000 /* LinkInspection.swift */; };
+		AB27CC01000000000000000C /* TrafficSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB27CC01000000000000000A /* TrafficSample.swift */; };
 		1B7317BE6839AE5547446F9B /* PortManager+FrameworkDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDC13CC40C86EFD5D62334D /* PortManager+FrameworkDetector.swift */; };
 		1E121AAA986D7D528E642EFB /* MainStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECF4872DC69C6F07F761CBD2 /* MainStatusBar.swift */; };
 		26999AF338528CD53D3631D3 /* PortGuardPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D64593295B71E797F707FD40 /* PortGuardPolicy.swift */; };
@@ -181,6 +202,15 @@
 		BC3000000000000000000003 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		AC5000000000000000000003 /* ActivityMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityMap.swift; sourceTree = "<group>"; };
 		BA9000000000000000000003 /* NetworkPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPanel.swift; sourceTree = "<group>"; };
+		AB2711000000000000000003 /* VPNWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNWorkspace.swift; sourceTree = "<group>"; };
+		AB27EE110300000000000000 /* WebsiteReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteReportView.swift; sourceTree = "<group>"; };
+		AB27EE100200000000000000 /* WebsiteInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteInspector.swift; sourceTree = "<group>"; };
+		AB27DD110000000000000000 /* RemotePreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemotePreviewView.swift; sourceTree = "<group>"; };
+		AB27DD0A0200000000000000 /* CountryMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountryMap.swift; sourceTree = "<group>"; };
+		AB27DD0F0000000000000000 /* CountryExplorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountryExplorer.swift; sourceTree = "<group>"; };
+		AB27CC000000000000000000 /* Overview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overview.swift; sourceTree = "<group>"; };
+		AB27CC00000000000000000A /* ConnectionMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionMap.swift; sourceTree = "<group>"; };
+		AB27CC000000000000000014 /* LinkCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkCheckView.swift; sourceTree = "<group>"; };
 		029DF4266C9FDFFD00CF33B1 /* PortManager+CronControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PortManager+CronControl.swift"; sourceTree = "<group>"; };
 		0397B2DBB0086B28EA73306C /* portpilot */ = {isa = PBXFileReference; includeInIndex = 0; path = portpilot; sourceTree = BUILT_PRODUCTS_DIR; };
 		057B2F82640E81DB6A406249 /* TunnelInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelInspector.swift; sourceTree = "<group>"; };
@@ -229,6 +259,12 @@
 		AB0000000000000000000001 /* FileTransactionLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransactionLock.swift; sourceTree = "<group>"; };
 		AB0000000000000000000011 /* ProcessSafety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessSafety.swift; sourceTree = "<group>"; };
 		AB0000000000000000000021 /* ProductPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductPresentation.swift; sourceTree = "<group>"; };
+		AB27EE0E0100000000000000 /* WebsiteScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteScanner.swift; sourceTree = "<group>"; };
+		AB27EE0D0000000000000000 /* WebsiteReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteReport.swift; sourceTree = "<group>"; };
+		AB27DD100100000000000000 /* RemoteScreenshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteScreenshot.swift; sourceTree = "<group>"; };
+		AB27DD110100000000000000 /* EndpointCountries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndpointCountries.swift; sourceTree = "<group>"; };
+		AB27CC010000000000000000 /* LinkInspection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkInspection.swift; sourceTree = "<group>"; };
+		AB27CC01000000000000000A /* TrafficSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficSample.swift; sourceTree = "<group>"; };
 		950D3EAE1DAC9443D0979369 /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesManager.swift; sourceTree = "<group>"; };
 		A2A2620EEA2B1F7EF6DA8433 /* CommandPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandPalette.swift; sourceTree = "<group>"; };
 		A4A615345FB63E8E282D8766 /* FontManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FontManager.swift; sourceTree = "<group>"; };
@@ -302,6 +338,15 @@
 				BC3000000000000000000003 /* AppTheme.swift */,
 				AC5000000000000000000003 /* ActivityMap.swift */,
 				BA9000000000000000000003 /* NetworkPanel.swift */,
+				AB2711000000000000000003 /* VPNWorkspace.swift */,
+				AB27EE110300000000000000 /* WebsiteReportView.swift */,
+				AB27EE100200000000000000 /* WebsiteInspector.swift */,
+				AB27DD110000000000000000 /* RemotePreviewView.swift */,
+				AB27DD0A0200000000000000 /* CountryMap.swift */,
+				AB27DD0F0000000000000000 /* CountryExplorer.swift */,
+				AB27CC000000000000000000 /* Overview.swift */,
+				AB27CC00000000000000000A /* ConnectionMap.swift */,
+				AB27CC000000000000000014 /* LinkCheckView.swift */,
 				AC0000000000000000000003 /* Brand.swift */,
 				306E20A02CAD6507A9EABC0D /* AppSettings.swift */,
 				3F7925D712801392988B9C16 /* Assets.xcassets */,
@@ -384,6 +429,12 @@
 				AB0000000000000000000001 /* FileTransactionLock.swift */,
 				AB0000000000000000000011 /* ProcessSafety.swift */,
 				AB0000000000000000000021 /* ProductPresentation.swift */,
+				AB27EE0E0100000000000000 /* WebsiteScanner.swift */,
+				AB27EE0D0000000000000000 /* WebsiteReport.swift */,
+				AB27DD100100000000000000 /* RemoteScreenshot.swift */,
+				AB27DD110100000000000000 /* EndpointCountries.swift */,
+				AB27CC010000000000000000 /* LinkInspection.swift */,
+				AB27CC01000000000000000A /* TrafficSample.swift */,
 				27629EA5FE623F463B619EAB /* TCPProxyManager.swift */,
 				BA1000000000000000000001 /* HTTPInspection.swift */,
 				BA1000000000000000000002 /* HTTP1Observer.swift */,
@@ -581,6 +632,12 @@
 				AB0000000000000000000002 /* FileTransactionLock.swift in Sources */,
 				AB0000000000000000000012 /* ProcessSafety.swift in Sources */,
 				AB0000000000000000000022 /* ProductPresentation.swift in Sources */,
+				AB27EE0E0100000000000001 /* WebsiteScanner.swift in Sources */,
+				AB27EE0D0000000000000001 /* WebsiteReport.swift in Sources */,
+				AB27DD100100000000000001 /* RemoteScreenshot.swift in Sources */,
+				AB27DD110100000000000001 /* EndpointCountries.swift in Sources */,
+				AB27CC010000000000000001 /* LinkInspection.swift in Sources */,
+				AB27CC01000000000000000B /* TrafficSample.swift in Sources */,
 				36BBA1CD6F505249CD1D6184 /* TCPProxyManager.swift in Sources */,
 				BA1000000000000000000004 /* HTTPInspection.swift in Sources */,
 				BA1000000000000000000005 /* HTTP1Observer.swift in Sources */,
@@ -666,6 +723,12 @@
 				AB0000000000000000000003 /* FileTransactionLock.swift in Sources */,
 				AB0000000000000000000013 /* ProcessSafety.swift in Sources */,
 				AB0000000000000000000023 /* ProductPresentation.swift in Sources */,
+				AB27EE0E0100000000000002 /* WebsiteScanner.swift in Sources */,
+				AB27EE0D0000000000000002 /* WebsiteReport.swift in Sources */,
+				AB27DD100100000000000002 /* RemoteScreenshot.swift in Sources */,
+				AB27DD110100000000000002 /* EndpointCountries.swift in Sources */,
+				AB27CC010000000000000002 /* LinkInspection.swift in Sources */,
+				AB27CC01000000000000000C /* TrafficSample.swift in Sources */,
 				0813736798DBF4D53B93BA16 /* ProtocolDonut.swift in Sources */,
 				3F860177BF2E730BAAF86B45 /* SecurityCenterView.swift in Sources */,
 				AA0000000000000000000012 /* SecurityFAQView.swift in Sources */,
@@ -698,6 +761,15 @@
 				BC3000000000000000000008 /* AppTheme.swift in Sources */,
 				AC5000000000000000000008 /* ActivityMap.swift in Sources */,
 				BA9000000000000000000008 /* NetworkPanel.swift in Sources */,
+				AB2711000000000000000008 /* VPNWorkspace.swift in Sources */,
+				AB27EE110300000000000001 /* WebsiteReportView.swift in Sources */,
+				AB27EE100200000000000001 /* WebsiteInspector.swift in Sources */,
+				AB27DD110000000000000001 /* RemotePreviewView.swift in Sources */,
+				AB27DD0A0200000000000001 /* CountryMap.swift in Sources */,
+				AB27DD0F0000000000000001 /* CountryExplorer.swift in Sources */,
+				AB27CC000000000000000001 /* Overview.swift in Sources */,
+				AB27CC00000000000000000B /* ConnectionMap.swift in Sources */,
+				AB27CC000000000000000015 /* LinkCheckView.swift in Sources */,
 				8C3BCB5E2BDD443952126871 /* Theme.swift in Sources */,
 				E1B9459CF5A0F9DA25B3B237 /* ThemeColorPair.swift in Sources */,
 				A6E31A0536890687E7989409 /* ThemePalette.swift in Sources */,

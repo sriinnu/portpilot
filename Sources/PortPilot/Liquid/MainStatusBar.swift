@@ -6,6 +6,7 @@ import SwiftUI
 struct MainStatusBar: View {
     /// View model whose alert state, refresh time, and counts I render.
     @ObservedObject var viewModel: PortViewModel
+    let selectedTab: MainTab
     @ObservedObject private var appSettings = AppSettings.shared
 
     private var healthTint: Color {
@@ -31,35 +32,34 @@ struct MainStatusBar: View {
                 Text(healthLabel)
                     .font(appSettings.appFont(size: 11, weight: .semibold))
             }
-            divider
-            HStack(spacing: 4) {
-                Image(systemName: "clock")
-                    .font(.system(size: 10))
-                    .foregroundColor(.secondary)
-                Text("Port refresh")
-                    .font(appSettings.appFont(size: 10))
-                    .foregroundColor(.secondary)
-                Text(lastRefreshText)
-                    .font(appSettings.appMonoFont(size: 10, weight: .medium))
-            }
-            divider
-            HStack(spacing: 4) {
-                Image(systemName: "network")
-                    .font(.system(size: 10))
-                    .foregroundColor(.secondary)
-                Text(verbatim: "\(viewModel.portCount) shown / \(viewModel.totalCount) tracked")
-                    .font(appSettings.appMonoFont(size: 10, weight: .medium))
-                    .foregroundColor(.primary.opacity(0.85))
+            if selectedTab == .ports {
+                divider
+                HStack(spacing: 4) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                    Text("Port refresh")
+                        .font(appSettings.appFont(size: 10))
+                        .foregroundColor(.secondary)
+                    Text(lastRefreshText)
+                        .font(appSettings.appMonoFont(size: 10, weight: .medium))
+                }
+                divider
+                HStack(spacing: 4) {
+                    Image(systemName: "network")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                    Text(verbatim: "\(viewModel.portCount) shown / \(viewModel.totalCount) tracked")
+                        .font(appSettings.appMonoFont(size: 10, weight: .medium))
+                        .foregroundColor(.primary.opacity(0.85))
+                }
             }
             Spacer()
             PortPilotFooterLinks()
-            HStack(spacing: 4) {
-                Circle()
-                    .fill(healthTint)
-                    .frame(width: 5, height: 5)
+            if viewModel.threatMonitor.isMonitoring {
                 Text(viewModel.threatMonitor.chromePresentation.cadenceLabel)
                     .font(appSettings.appFont(size: 10, weight: .medium))
-                    .foregroundColor(.secondary.opacity(0.85))
+                    .foregroundColor(.secondary)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)

@@ -1,6 +1,6 @@
 # Network controls on macOS
 
-Open **Network** in the main toolbar or **Connections and policies** on an
+Open **Connections** from the main window, menu bar or **Connections and policies** on an
 active Quick Proxy. PortPilot uses native Swift and the macOS SDK. The
 ordinary app does not install a daemon, change proxy settings or add a
 certificate authority.
@@ -14,14 +14,145 @@ it, quit the app or reach the recording limit.
 | --- | --- | --- |
 | Mac connections | Search the latest successful TCP snapshot by PID, name or address. A failed refresh marks previous results stale. | Short-lived connections between samples and details macOS withholds. |
 | Managed listener | Pause, resume, disconnect, deny a source or block a listener. | Connections that bypass this listener. |
+| VPN | Read profile status from the current macOS network set and open VPN settings. | Credentials, connecting automatically, public IP verification and guarantees about split tunneling. |
 | Agent route | Launch proxy-aware clients with a separate gateway per Terminal. | A system VPN, process isolation, forced DNS routing or a guaranteed exit location. |
 | Site firewall | Apply a named allowlist or block list on an agent route, or on named sockets for your account or a running process with the optional filter. | Existing connections, URL paths and traffic outside the selected scope. |
 | Optional process filter | Request temporary pause or block rules for eligible new outbound socket flows after macOS approval. | Already-open sockets, unrelated processes, missing identity and TLS contents. |
 | MCP | Read a temporary listener summary over stdio. | Traffic content, process identities, raw destinations and any control action. |
 
+## Read Overview
+
+The dashboard uses local samples. While open it requests TCP snapshots
+and reads numeric per-process byte counters from macOS every five
+seconds. Pause affects Overview sampling only. The independent app
+refresh, security monitor, rules and recording keep their own settings.
+The initial traffic sample establishes a baseline. Each later interval
+counts deltas only for matching process names and PIDs with nondecreasing
+counters. This estimate includes local traffic, can count both endpoints
+and misses some short-lived activity. It cannot measure a VPN exit.
+Only the most recent 180 aggregate samples are kept in window memory.
+
+Pick a time window for traffic and retained site decisions. TCP counts
+and top processes use the latest successful snapshot. Choose a port on
+the **Ports** diagram or a process to open its exact filter. No certificate
+probe runs. The Firewall row reads the
+saved filter configuration and current client state. Enabling and
+connecting are separate actions in **Firewall**.
+
+### Map remote endpoints
+
+The **Countries** map works offline on first launch using the bundled
+December 2026 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite)
+data. No setup is required. **This Mac** is a diagram origin, independent
+of your geographic location.
+
+To use a newer copy, select the import icon and choose an uncompressed CSV.
+Unzip the downloaded gzip file first. The importer accepts sorted IPv4 and
+IPv6 ranges with three columns (first address, last address, two-letter
+country code) up to 96 MiB. A valid import replaces the private copy in
+\`~/Library/Application Support/PortPilot/Countries/ranges.csv\`. Import a
+new CSV to update it. To remove an import, quit PortPilot and remove only
+that copy. The next launch uses the bundled database again. PortPilot
+does not check for updates or send peers to a location service.
+Country data by [DB-IP](https://db-ip.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The asset is a condensed range index built from all 711,243 source rows.
+See [country data attribution and build steps](COUNTRY_DATA.md).
+
+The dots are approximate country markers. IP assignments can be stale.
+A CDN, relay or VPN can obscure the actual server. **Likely outbound**
+groups established TCP peers and sets aside local ports observed listening.
+The listening snapshot may be incomplete or out of date. The app cannot
+always infer who initiated a connection. Local and unmapped peers remain
+available from the group menu even without country data.
+
+Select a marker, pick a group or expand the map. Pinch or use **+** and
+**−** to zoom up to 8×, drag to pan and click the percentage to reset.
+Keyboard shortcuts are **⌘=**, **⌘−** and **⌘0** respectively.
+The expanded view freezes that snapshot. Filter by app, PID, IP or port.
+**Connections** searches the current list for that remote socket, so a
+connection that ended since the snapshot may no longer be present.
+
+### Inspect a website
+
+Open **Overview → Website Inspector → View sample** to explore a fictional
+route with documentation addresses. This works offline without an account.
+Select a stop to read its URL, HTTP status, port, IP addresses and available
+certificate details. Click a country to cycle through matching stops. Use
+the plus and minus controls to zoom, drag to pan and click the percentage
+to reset. The list includes stops with unknown locations.
+
+For a real report use a Cloudflare account and an account-scoped token
+with URL Scanner Write and permission to read results. A Browser Run
+token alone is insufficient. Usage limits and charges may apply.
+
+1. Paste a public website address. **Review URL** works locally. A missing
+   scheme defaults to HTTPS. The reviewed address omits query and fragment,
+   which can change the destination. Check the remaining path for secrets.
+   Avoid private links, password resets and one-time actions.
+2. Enter the account ID and token for this scan. Optionally request a
+   registration date through Cloudflare Intel for the original domain.
+   That lookup needs additional account access and may be unavailable.
+3. **Send unlisted scan** submits the reviewed URL to
+   [Cloudflare URL Scanner](https://developers.cloudflare.com/api/url-scanner/scans/methods/create/).
+   Cloudflare sees your IP and the URL. Anyone with the scan ID can
+   read the unlisted report. The site receives a remote visit, including
+   any redirects. A unique link can still identify you or trigger an action.
+4. PortPilot checks for the result at most 18 times. **Stop waiting**
+   cancels local work. It cannot retract a request or delete a remote
+   report. After a timeout, check Cloudflare before submitting again.
+   PortPilot does not save credentials or report history.
+
+The map uses country markers. City, region and network details are
+estimates and may describe a CDN. The bundled country table can fill in
+missing country codes. A DNS answer is an address the scanner reported,
+not proof that it connected to that IP. Lines show the sequence of
+observed countries for the main document. They cannot establish a network
+route. The scanner can miss redirects, addresses and certificate details.
+An unflagged scan, older domain or valid TLS certificate cannot prove safety.
+
+### Check a link without visiting
+
+Choose **Website Inspector → Check spelling** and paste a complete HTTP or HTTPS address. Enter
+an expected domain if you know it independently. The check compares
+whole DNS labels, including subdomains, without consulting a public
+suffix list. Use a specific domain you trust. A match can still be a
+compromised site. Check the ASCII host, port and any warnings. The
+address field clears after the check. The report excludes credentials,
+paths, queries and fragments. The tool makes no network requests and
+stores no link history. It cannot expand short links, inspect content
+or tell where a redirect will lead.
+
+### Request a remote preview
+
+**Website Inspector → Remote preview** is optional. It needs your own Cloudflare
+account ID and a token scoped to Browser Run – Edit. Use the in-app secure
+fields. PortPilot does not save these credentials. Cloudflare usage limits
+and charges can apply.
+
+1. Paste a public HTTP or HTTPS URL with a standard port. IP literals,
+   login information and some private suffixes are rejected. Local syntax
+   checks cannot validate DNS resolution.
+2. Choose **Review URL**. Query parameters and fragments are removed.
+   Review the remaining path carefully. Never send private, reset or
+   one-time links. Visiting even a stripped URL can identify you or
+   trigger an action.
+3. **Send to Cloudflare once** sends that URL to the
+   [screenshot API](https://developers.cloudflare.com/browser-run/quick-actions/screenshot-endpoint/).
+   Cloudflare sees your IP and that URL. The destination sees a
+   [Cloudflare browser](https://developers.cloudflare.com/browser-run/faq/).
+   The remote browser can follow redirects and run site scripts. Canceling
+   locally cannot undo an already submitted visit.
+
+PortPilot accepts only a bounded PNG and displays a read-only image. No
+website code executes in a local web view. The app refuses provider API
+redirects and has no direct-site fallback. A site may block automation,
+return a different page or show incomplete content. The screenshot offers
+no guarantee of anonymity or safety.
+
 ## Find a connection
 
-Select **Mac connections** in **Network**. Press **⌘F** to focus the search
+Select **Mac connections** in **Connections**. Press **⌘F** to focus the search
 field. **All fields** looks for a substring in the process name, PID or either
 numeric endpoint. For example, searching for `443` can also find `8443`.
 Choose **Remote port** and enter `443` to match just that peer port.
@@ -62,6 +193,21 @@ The alert list and threat heuristics do not enforce these rules. The CLI
 For packet summaries use the existing port inspection action with your
 current user permissions.
 
+## VPN and Terminal routes
+
+Open **VPN** to see the current local status of supported VPN profiles. This
+view refreshes every five seconds while open. Use **Open VPN Settings** or
+your provider's app to connect. Profiles managed outside the current macOS
+network set might be absent. A connected profile can use split tunneling.
+PortPilot makes no public IP lookup.
+
+For a separate Terminal tunnel, your provider needs to expose a local
+HTTP CONNECT or SOCKS5 proxy. Select **VPN → New route**, enter the
+provider's loopback proxy port and a different unused PortPilot port, then
+choose **Open Terminal** on the resulting route. The route can be listening
+even when the upstream gateway is unreachable. Use **Connections → Events** on
+that route to see connection results. A proxy-unaware client can connect directly.
+
 ## Route two agents
 
 Use two existing, trusted loopback proxy gateways. For example, if one
@@ -94,9 +240,17 @@ Stop each gateway separately if you started it outside PortPilot.
 
 ## Block a site
 
-1. Open **Network → Site firewall**. Choose the agent route by name and
-   port. The optional filter build also offers **My apps · macOS filter**.
-   For that scope, connect to the approved provider first.
+To try the matcher offline in the filter build, select **My apps · macOS
+filter** in **Firewall** before connecting. Under **Test a block rule**, leave
+`example.test` as the rule and `www.example.test` as the destination.
+Toggle **Include subdomains**. The result changes from **Would allow** to
+**Would block**. This sends no request, enables no filter and saves no rule.
+
+1. Select an agent route in **Connections** and open **Route rules**, or select
+   the route by name and port under **Firewall → Apply to**. Quick Proxy
+   forwards to a fixed target and cannot filter sites by hostname. For
+   **My apps · macOS filter**, check the filter status and connect to the
+   approved provider first.
 2. Enter a hostname without a scheme, port, path or wildcard. Use ASCII or
    Punycode. Matching ignores capitalization and a trailing DNS dot.
 3. Use **Exact host** for `metrics.example.test` alone. **Include subdomains**
@@ -109,7 +263,7 @@ Stop each gateway separately if you started it outside PortPilot.
    Check for a broader rule if the host still matches. **Clear policy**
    releases the entire selected list. Removing its last rule also releases it.
 
-Each active list holds up to 64 names. Closing the sheet keeps rules
+Each active list holds up to 64 names. Leaving the Firewall view keeps rules
 active. Neither the alert list nor the MCP share can create rules. Existing
 connections stay open, including those reused for later requests.
 
@@ -229,7 +383,7 @@ admin TCP port. Neither the grant ID nor the tool arguments can select another
 listener through an existing MCP session. Input lines are capped at 64 KiB.
 The app sends a fixed schema under 4 KiB without request strings or addresses.
 
-**Revoke access**, selecting another listener, closing Network, stopping
+**Revoke access**, selecting another listener, closing Connections, stopping
 the listener or reaching the deadline ends future reads. Previously sent
 results remain with the host. Expired and unavailable shares return a tool
 error. The app must remain open. No restart restores a share.
@@ -239,7 +393,8 @@ error. The app must remain open. No restart restores a share.
 The default Xcode project has no process filter. The separate
 [project-network.yml](../project-network.yml) configuration embeds a
 [macOS content filter](https://developer.apple.com/documentation/networkextension/filtering-network-traffic)
-in `PortPilot Network.app`. It requires the appropriate host and provider provisioning
+in `PortPilot.app` alongside the port, process and connection tools.
+It requires the appropriate host and provider provisioning
 profiles, signing team, network extension and installation entitlements, the
 shared app group, and macOS approval. See Apple's
 [deployment matrix](https://developer.apple.com/documentation/technotes/tn3134-network-extension-provider-deployment).
@@ -247,8 +402,12 @@ The [signed build check](#developer-id-test-build) verifies both bundles.
 Activation, a live XPC connection to the provider and OS flow delivery
 require the [operator-assisted checks](#operator-assisted-loopback-checks).
 
-In that build, **Network → Process policies → Enable filter** requests
-activation. If the filter is already enabled, use **Connect**. Choose a PID
+In that build, open **Firewall → Process policies**. **Check status** reads
+the saved macOS configuration. **Enable filter** requests activation after
+confirmation. Approve both prompts on the isolated Mac if requested. If
+already enabled, use **Connect** and check for a provider reply. If setup
+fails, note the operation and error code. Review **Network Extensions** in
+System Settings. Keep macOS security protections enabled. Choose a PID
 from a recent sample. Leave the destination fields empty for the selected
 process or scope the rule to one IP or subnet and/or port. Release a rule
 before changing its scope. Missing destination information skips scoped rules
@@ -313,9 +472,13 @@ not ship this variant.
 
 ### Developer ID test build
 
-The test bundle is named `PortPilot Network.app` and uses separate bundle
-identifiers. The standard `PortPilot.app` keeps `com.portpilot.app`. The two
-builds can still access shared user files, so use an isolated test account.
+Both configurations build one app named `PortPilot.app`. The signed filter
+build uses `com.sriinnu.portpilot.network` and the standard build uses
+`com.portpilot.app`. Quit all copies from the menu bar and preserve the old
+app outside `/Applications` before switching builds. The filter build uses
+the preferences of earlier `PortPilot Network.app` test builds. Check Guard
+and login settings separately. Both builds can access shared user files,
+so use an isolated test account for filter activation.
 
 Install two macOS Developer ID provisioning profiles in Xcode. Both must
 cover the same valid Developer ID Application certificate, the
@@ -343,7 +506,7 @@ stop the build. No automatic provisioning or unsigned retry runs.
 
 The signed mode stages a Release build under `build/`. It verifies both code
 signatures against the selected certificate, team and identifiers. It checks
-the embedded profiles, Mach service, provider class and executable names.
+the app name, embedded profiles, Mach service, provider class and executable names.
 The provider must cover each host architecture. The verifier checks the
 hardened runtime and signed entitlements on every slice of both binaries
 before reporting the build path. This local build skips the timestamp

@@ -4,6 +4,8 @@ Find the process holding a port, see who connected to it, and compare what
 changed between two runs. Use the macOS menu bar app, the `portpilot` CLI
 or the `portpilot-tui` terminal interface.
 
+[☆ Star on GitHub](https://github.com/sriinnu/portpilot) · [♥ Sponsor PortPilot](https://github.com/sponsors/sriinnu)
+
 [Install](#installation) · [CLI reference](#cli-reference) · [Platform support](#platform-support) · [Security](docs/wiki/Security-Measures.md) · [Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
 To check a busy development port without interrupting the service, run
@@ -175,7 +177,38 @@ bodies in total. Unreported TLS traffic, HTTP/2 and upgraded traffic stay opaque
 
 ### Network controls
 
-Open **Network** in the Mac toolbar. **Mac connections** is a sampled view.
+Open PortPilot from Applications to see **Overview**. Login launches
+stay in the menu bar. Click the menu bar icon and choose **Overview**
+to bring the dashboard back.
+
+**Countries** uses a [bundled offline country database](docs/NETWORK_CONTROLS.md#map-remote-endpoints)
+from [DB-IP](https://db-ip.com). Select a marker or group for the remote IP and port, local socket,
+app and PID. Zoom with a pinch or **+** and **−**, then drag to pan.
+Switch to **Ports** or choose a process to filter **Connections**.
+Country and direction are estimates. PortPilot never submits peer IPs
+to a location API.
+
+Traffic comes from local process counters. Gaps, resets and short-lived
+processes can leave bytes uncounted. Allowed and blocked counts cover
+retained site decisions in the selected window. A dash means no receipts
+are available.
+
+**Overview → Website Inspector → View sample** opens a fictional route
+offline. Click a country or redirect to see IPs, ports, network and
+certificate details. **Check spelling** checks the host locally.
+For a real [remote report](docs/NETWORK_CONTROLS.md#inspect-a-website),
+review the URL and confirm an unlisted Cloudflare URL Scanner submission.
+Cloudflare sees your IP and the URL. Anyone with the report ID can see
+the results. Avoid personalized links. **Remote preview** is a separate
+[read-only screenshot](docs/NETWORK_CONTROLS.md#request-a-remote-preview)
+using your Cloudflare account. You review the outgoing URL before
+sending it. These checks cannot establish that a site is safe.
+
+Open **Connections**, **Firewall** or **VPN** directly from the menu bar or
+the main window. **Security** shows monitoring alerts. **Connections → Mac
+connections** shows a sampled view. Select a row for both endpoints. A
+port number cannot establish TLS. For an inspected Quick Proxy, open its
+**Requests** and select a recorded exchange to see available handshakes.
 Press **⌘F** to search, or choose **PID**, **Local port** or **Remote port**
 for an exact match. **Alert matches** shows connections flagged by the
 alert list. It does not block them. Use **⌘R** for a fresh snapshot.
@@ -188,13 +221,14 @@ If a connection disappears or shows the wrong process, use the
 [short bug report template](docs/TROUBLESHOOTING.md#report-a-connection-problem)
 for the Mac app or `portpilot connections`. A full network dump is unnecessary.
 
-**New agent route** opens separate Terminal sessions through existing local
-HTTP CONNECT or SOCKS5 gateways. Only proxy-aware clients use the route.
-PortPilot does not supply VPN exits or verify geography. A separate, optional
-system extension build adds temporary rules for selected processes' new
-outbound connections. It needs provisioning, macOS approval and live testing.
+**VPN** shows the local connection state of profiles visible to macOS.
+Use **Open VPN Settings** or the provider’s app to connect. For a single
+Terminal, choose **New route** and supply an existing local HTTP CONNECT
+or SOCKS5 proxy, then choose **Open Terminal**. Only proxy-aware clients use
+that route. A VPN profile alone doesn’t supply a local proxy. PortPilot
+doesn’t supply VPN exits or verify geography.
 
-**Network → Site firewall** can block listed hostnames or allow only listed
+**Firewall** can block listed hostnames or allow only listed
 names. Match an exact host such as `metrics.example.test` or include all
 its subdomains. Use **Manage profiles** to prepare a list offline, or
 **Profiles** within a scope to review and apply one. Saved profiles never
@@ -203,7 +237,9 @@ activate automatically. **Exceptions** allows one exact name for 5, 15 or
 checks in memory. Filter by outcome or search configured rule and exception
 names. Turning recording off clears the history.
 
-Choose an agent route to apply a policy to its proxy-aware clients.
+In **Network**, select an agent route and open **Route rules** to apply a
+policy to its proxy-aware clients. For a dry run before connecting the Mac
+filter, [test a hostname rule offline](docs/NETWORK_CONTROLS.md#block-a-site).
 While any rule is active, new tunnels on that route must use HTTP CONNECT or
 unauthenticated SOCKS5 CONNECT with a hostname. Plain HTTP and IP targets
 are refused. Existing tunnels and direct connections are unaffected.
@@ -334,8 +370,12 @@ xcodebuild -project PortPilot.xcodeproj -scheme PortPilot \
     -configuration Release -derivedDataPath .build/xcode build
 ```
 
-For the optional filter, follow the [Developer ID test build](docs/NETWORK_CONTROLS.md#developer-id-test-build)
-and [operator-assisted loopback checks](docs/NETWORK_CONTROLS.md#operator-assisted-loopback-checks).
+The [Developer ID test build](docs/NETWORK_CONTROLS.md#developer-id-test-build)
+includes the optional macOS filter in the same `PortPilot.app` as the port and
+process tools. It has a different bundle ID from the standard build. Keep a
+backup before switching and check your settings. Enabling the filter requires
+macOS approval. Follow the [operator-assisted loopback checks](docs/NETWORK_CONTROLS.md#operator-assisted-loopback-checks)
+on an isolated test Mac.
 The Swift tests use an anonymous XPC connection. Only the operator checks
 exercise macOS flow delivery and enforcement.
 

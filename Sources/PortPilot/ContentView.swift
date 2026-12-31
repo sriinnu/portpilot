@@ -3,15 +3,33 @@ import AppKit
 
 // MARK: - Main Tab
 enum MainTab: String, CaseIterable {
+    case overview = "Overview"
     case ports = "Ports"
+    case network = "Connections"
+    case firewall = "Firewall"
+    case vpn = "VPN"
     case security = "Security"
     case schedules = "Schedules"
+
+    var symbol: String {
+        switch self {
+        case .overview: return "square.grid.2x2"
+        case .ports: return Theme.Icon.portsTab
+        case .network: return "point.3.connected.trianglepath.dotted"
+        case .firewall: return "shield.lefthalf.filled"
+        case .vpn: return "lock.shield"
+        case .security: return "waveform.path.ecg"
+        case .schedules: return "clock"
+        }
+    }
+
+    static let networkTools: [MainTab] = [.network, .firewall, .vpn]
 }
 
 /// Owned by the window delegate so notification routes survive window creation
 /// and can also select a destination in an already-open window.
 final class MainWindowNavigation: ObservableObject {
-    @Published var selectedTab: MainTab = .ports
+    @Published var selectedTab: MainTab = .overview
 }
 
 // MARK: - Content View
@@ -65,6 +83,18 @@ struct ContentView: View {
                 tint: Theme.Liquid.accentPurple,
                 action: { selectedMainTab = .ports }
             ),
+            CommandItem(icon: MainTab.overview.symbol, title: "Open Overview",
+                        subtitle: "Traffic, connections and offline link checks", tint: Theme.paletteAccent,
+                        action: { selectedMainTab = .overview }),
+            CommandItem(icon: MainTab.network.symbol, title: "Open Connections",
+                        subtitle: "Connections, proxy routes and activity", tint: Theme.paletteAccent,
+                        action: { selectedMainTab = .network }),
+            CommandItem(icon: MainTab.firewall.symbol, title: "Open Firewall",
+                        subtitle: "Site rules, process policies and macOS filter setup", tint: Theme.paletteAccent,
+                        action: { selectedMainTab = .firewall }),
+            CommandItem(icon: MainTab.vpn.symbol, title: "VPN and tunnels",
+                        subtitle: "Check VPN status or route a Terminal through a local proxy", tint: Theme.paletteAccent,
+                        action: { selectedMainTab = .vpn }),
             CommandItem(
                 icon: "shield.lefthalf.filled",
                 title: "Go to Security",

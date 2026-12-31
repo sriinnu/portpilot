@@ -71,18 +71,28 @@ enum PortPilotBrand {
     }
 }
 
-/// Consistent support and author links in the app and menu-bar footer.
+enum PortPilotCommunity {
+    static let project = URL(string: "https://github.com/sriinnu/portpilot")!
+    static let sponsor = URL(string: "https://github.com/sponsors/sriinnu")!
+}
+
+/// Let people support the project for free or choose GitHub Sponsors.
 struct PortPilotFooterLinks: View {
     var onSupport: (() -> Void)?
-    private let supportURL = URL(string: "https://github.com/sponsors/sriinnu")!
+    var onStar: (() -> Void)?
     private let authorURL = URL(string: "https://github.com/sriinnu")!
 
     var body: some View {
         HStack(spacing: 12) {
+            if let onStar {
+                Button(action: onStar) { starLabel }.buttonStyle(.plain)
+            } else {
+                Link(destination: PortPilotCommunity.project) { starLabel }
+            }
             if let onSupport {
                 Button(action: onSupport) { supportLabel }.buttonStyle(.plain)
             } else {
-                Link(destination: supportURL) { supportLabel }
+                Link(destination: PortPilotCommunity.sponsor) { supportLabel }
             }
             Link("sriinnu", destination: authorURL)
                 .foregroundStyle(.secondary)
@@ -90,9 +100,15 @@ struct PortPilotFooterLinks: View {
         }
         .font(.system(size: 10, weight: .medium))
     }
+    private var starLabel: some View {
+        Label("Star on GitHub", systemImage: "star")
+            .foregroundStyle(Theme.paletteAccent)
+            .help("Open the PortPilot repository and choose Star on GitHub")
+    }
+
     private var supportLabel: some View {
-        Label("Support", systemImage: "heart.fill")
-            .foregroundStyle(.pink)
+        Label("Sponsor", systemImage: "heart.fill")
+            .foregroundStyle(Theme.Action.sponsors)
             .help("Support PortPilot on GitHub Sponsors")
     }
 }
