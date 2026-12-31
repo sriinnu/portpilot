@@ -16,8 +16,8 @@ private final class LoopbackFixture {
     let port: Int
     private var closed = false
 
-    init() throws {
-        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+    init(datagram: Bool = false) throws {
+        let descriptor = socket(AF_INET, datagram ? SOCK_DGRAM : SOCK_STREAM, 0)
         fd = descriptor
         guard descriptor >= 0 else { throw Failure("socket") }
         var address = sockaddr_in()
@@ -29,7 +29,7 @@ private final class LoopbackFixture {
                 bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        guard result == 0, listen(descriptor, 1) == 0 else {
+        guard result == 0, datagram || listen(descriptor, 1) == 0 else {
             Darwin.close(descriptor); throw Failure("bind/listen")
         }
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
@@ -38,6 +38,10 @@ private final class LoopbackFixture {
         }
         guard named == 0 else { Darwin.close(descriptor); throw Failure("getsockname") }
         port = Int(UInt16(bigEndian: address.sin_port))
+    }
+
+    func matches(_ row: PortProcess, protocolName: String = "tcp") -> Bool {
+        row.pid == Int(getpid()) && row.port == port && row.protocolName == protocolName
     }
 
     func close() { if !closed { closed = true; Darwin.close(fd) } }
@@ -91,6 +95,11 @@ private enum MenuBarRefreshRegression {
         ], forName: UserDefaults.argumentDomain)
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        // The combined lsof query can exit 1 if either protocol has no matches.
+        // Keep both present even when the transient TCP listener is released.
+        let baselineTCP = try LoopbackFixture()
+        let baselineUDP = try LoopbackFixture(datagram: true)
+        defer { baselineTCP.close(); baselineUDP.close() }
         let model = PortViewModel(startThreatMonitor: false)
         try check(model.portGuard.guardedPorts.isEmpty, "Guard stays disarmed")
         try check(!model.threatMonitor.isMonitoring, "threat polling stays off")
@@ -208,15 +217,17 @@ private enum MenuBarRefreshRegression {
             threatStatus: .degraded, threatSeverity: .warning
         ) == .degraded, "degradation outranks noncritical stale status")
         try wait("initial production discovery completes") { model.lastRefresh != nil && !model.isLoading }
+        try check(model.ports.contains { baselineTCP.matches($0) }, "discovery finds owned loopback TCP listener")
+        try check(model.ports.contains { baselineUDP.matches($0, protocolName: "udp") }, "discovery finds owned loopback UDP socket")
         controller!.regressionResetGlance()
         try check(controller!.regressionTitle.isEmpty, "glance reset immediately clears badge")
         try check(!controller!.isPanelShown, "popover starts closed")
 
         let fixture = try LoopbackFixture()
-        try wait("closed popover discovers loopback listener") { model.ports.contains { $0.port == fixture.port } && !model.isLoading }
+        try wait("closed popover discovers loopback listener") { model.ports.contains { fixture.matches($0) } && !model.isLoading }
         try wait("closed popover updates native badge") { (Int(controller!.regressionTitle) ?? 0) >= 1 }
         fixture.close()
-        try wait("closed popover discovers listener release") { !model.ports.contains { $0.port == fixture.port } && !model.isLoading }
+        try wait("closed popover discovers listener release") { !model.ports.contains { fixture.matches($0) } && !model.isLoading }
         try wait("native badge includes listener release") { (Int(controller!.regressionTitle) ?? 0) >= 2 }
 
         // A direct log mutation must reach AppKit well before the 5-second
