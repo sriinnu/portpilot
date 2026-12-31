@@ -550,16 +550,8 @@ public final class TCPProxyManager {
             }
         }
         if let data, !data.isEmpty {
-            self.lock.lock()
-            let live = !pair.isClosed && self.connections[sessionID]?[pair.id] != nil
-            if live, var session = self.sessions[sessionID] {
-                session.bytesForwarded += UInt64(data.count)
-                if source === pair.inbound { pair.flow.toTarget += UInt64(data.count) }
-                else { pair.flow.toClient += UInt64(data.count) }
-                self.sessions[sessionID] = session
-            }
-            self.lock.unlock()
-            guard live else { return }
+            guard lock.withLock({ !pair.isClosed && connections[sessionID]?[pair.id] != nil }) else { return }
+            let byteCount = UInt64(data.count)
             self.resetIdleTimer(pair, sessionID: sessionID, timeout: self.sessionIdleTimeout(sessionID))
             // Keep all bytes and FIN in one stream context so final EOF
             // cannot be scheduled ahead of previously enqueued messages.
@@ -569,7 +561,19 @@ public final class TCPProxyManager {
                 if let sendError {
                     DispatchQueue.main.async { self.onLog?("Send error (\(label)): \(sendError.localizedDescription)") }
                     self.closePair(pair, sessionID: sessionID, reason: .failed)
-                } else if let error {
+                    return
+                }
+                // A successful send completion confirms local transport processing.
+                // Count it before recording a terminal event, even with a receive error.
+                let counted = self.lock.withLock {
+                    guard !pair.isClosed, self.sessions[sessionID] != nil else { return false }
+                    self.sessions[sessionID]?.bytesForwarded += byteCount
+                    if source === pair.inbound { pair.flow.toTarget += byteCount }
+                    else { pair.flow.toClient += byteCount }
+                    return true
+                }
+                guard counted else { return }
+                if let error {
                     DispatchQueue.main.async { self.onLog?("Receive error (\(label)): \(error.localizedDescription)") }
                     self.closePair(pair, sessionID: sessionID, reason: .failed)
                 } else if isComplete {

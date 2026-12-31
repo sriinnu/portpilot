@@ -173,7 +173,7 @@ final class FilterSessionTests: XCTestCase {
 
     @MainActor func testHostChangesSiteTargetsAndDiscardsStateOnProviderStop() async throws {
         let fixture = Fixture()
-        let client = FilterClient(.sites)
+        let client = FilterClient(.sites, preferences: FixturePreferences())
         defer { client.disconnect("Done"); fixture.stop() }
         let me = try subject()
         client.connect(to: fixture.endpoint)
@@ -214,6 +214,54 @@ final class FilterSessionTests: XCTestCase {
         XCTAssertTrue(client.siteSubjects.isEmpty)
         XCTAssertNil(client.siteSubject)
         XCTAssertFalse(client.accountActive)
+    }
+
+    @MainActor func testProviderLossReloadsCurrentPreferencesWithoutSaving() async throws {
+        for enabled in [false, true] {
+            let preferences = FixturePreferences()
+            let client = FilterClient(.sites, preferences: preferences)
+            let fixture = Fixture()
+            defer { client.disconnect("Done"); fixture.stop() }
+            await client.inspect()
+            XCTAssertEqual(client.setup, .enabled)
+            let channel = try XCTUnwrap(client.connect(to: fixture.endpoint))
+            try await settle(client)
+            XCTAssertTrue(client.connected)
+            preferences.isEnabled = enabled
+            channel.invalidate()
+            let deadline = ContinuousClock.now + .seconds(3)
+            while (client.connected || client.pending || preferences.loads < 2) && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertFalse(client.connected)
+            XCTAssertEqual(preferences.loads, 2)
+            XCTAssertEqual(client.setup, enabled ? .enabled : .disabled)
+            XCTAssertEqual(preferences.saves, 0)
+        }
+    }
+
+    @MainActor func testOtherPanelCannotMutateDuringAnInFlightPreferencesSave() async throws {
+        let preferences = FixturePreferences()
+        let process = FilterClient(.process, preferences: preferences)
+        let sites = FilterClient(.sites, preferences: preferences)
+        preferences.onSave = {
+            // Closing a panel cannot cancel a save already submitted to macOS.
+            process.disconnect("Closed")
+            sites.configure(enable: true)
+            XCTAssertTrue(sites.status.contains("operation is in progress"))
+            XCTAssertFalse(sites.pending)
+        }
+        process.configure(enable: false)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while preferences.loads < 2 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        preferences.onSave = nil
+        XCTAssertEqual(preferences.loads, 2)
+        XCTAssertEqual(preferences.saves, 1)
+        XCTAssertFalse(preferences.isEnabled)
+        await sites.inspect()
+        XCTAssertEqual(sites.setup, .disabled)
     }
 
     @MainActor func testDisableReadsBackPreferencesEvenIfProviderDisconnectsDuringSave() async throws {
@@ -438,5 +486,47 @@ final class FilterSessionTests: XCTestCase {
         XCTAssertFalse(try sites.site(.clear, subject: other).accepted)
         XCTAssertEqual(fixture.decide(3, name: "child.test", pid: other.pid), .allow)
         XCTAssertEqual(fixture.decide(4, name: "account.test"), .block)
+    }
+}
+
+extension FilterSessionTests {
+    @MainActor func testOverviewUsesAllPolicyScopesAndRefreshesOnlySelectedReceipts() async throws {
+        let fixture = Fixture()
+        let client = FilterClient(.sites, preferences: FixturePreferences())
+        defer { client.disconnect("Done"); fixture.stop() }
+        client.refreshOverview()
+        XCTAssertFalse(client.pending)
+        XCTAssertEqual(client.overviewStatus, "Site rules unavailable")
+        let me = try subject()
+        client.connect(to: fixture.endpoint)
+        try await settle(client)
+        XCTAssertEqual(client.overviewStatus, "Connected · no site rules")
+        client.send(site: .block(host: "one.test", subdomains: false))
+        try await settle(client)
+        client.selectSiteTarget(me)
+        try await settle(client)
+        XCTAssertFalse(client.sites.active)
+        XCTAssertEqual(client.overviewStatus, "Account rules active")
+        XCTAssertEqual(client.overviewTarget, "Mac · PID \(me.pid)")
+        client.send(site: .block(host: "two.test", subdomains: false))
+        try await settle(client)
+        XCTAssertEqual(client.overviewStatus, "Account + 1 process")
+        client.selectSiteTarget(nil)
+        try await settle(client)
+        client.send(site: .clear)
+        try await settle(client)
+        XCTAssertEqual(client.overviewTarget, "Mac · account")
+        XCTAssertEqual(client.overviewStatus, "Rules for 1 process")
+        client.selectSiteTarget(me)
+        try await settle(client)
+        client.send(site: .recordDecisions(true))
+        try await settle(client)
+        for flow in 1...2 {
+            XCTAssertEqual(fixture.decide(flow, name: "two.test"), .block)
+            client.refreshOverview()
+            try await settle(client)
+            XCTAssertEqual(client.sites.history.count, flow)
+            XCTAssertEqual(client.siteSubject, me)
+        }
     }
 }

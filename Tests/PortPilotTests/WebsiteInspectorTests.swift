@@ -114,6 +114,40 @@ final class WebsiteInspectorTests: XCTestCase {
         }
     }
 
+    func testConflictingEchoStopsPolling() async throws {
+        for suffix in ["?unexpected", "#unexpected", "other"] {
+            for stage in [1, 2] {
+                var count = 0
+                do {
+                    _ = try await scan { [self] _ in
+                        count += 1
+                        var task = receipt
+                        if count == stage { task["url"] = "https://example.org/" + suffix }
+                        return count == 1 ? (200, try data(task)) : (404, try data(["task": task]))
+                    }
+                    XCTFail("Accepted conflicting URL")
+                } catch let failure as Failure { XCTAssertEqual(failure, .mismatch) }
+                XCTAssertEqual(count, stage)
+            }
+        }
+    }
+
+    func testPageMetadataRequiresMatchingPeer() throws {
+        let url = "https://example.org/"
+        let request: Object = ["request": ["type": "Document", "frameId": "main"],
+                               "response": ["response": ["url": url, "remoteIPAddress": "1.1.1.1"]]]
+        let object: Object = ["task": receipt, "data": ["requests": [request]],
+                              "page": ["url": url, "ip": "8.8.8.8", "country": "US", "city": "Example",
+                                       "asn": "64501", "asnname": "Example"]]
+        let report = try WebsiteReport.parse(data(object), expected: RemoteDestination(url), countries: nil)
+        let peer = try XCTUnwrap(report.hops.last?.peers.first)
+        XCTAssertEqual(peer.ip, "1.1.1.1")
+        XCTAssertNil(peer.country)
+        XCTAssertNil(peer.city)
+        XCTAssertNil(peer.asn)
+        XCTAssertNil(peer.network)
+    }
+
     func testFailClosedOnMismatchedResult() throws {
         for (field, value) in [("uuid", UUID().uuidString), ("url", "https://different.example.org/"),
                                ("visibility", "public"), ("url", "https://example.org/?secret")] {

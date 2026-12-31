@@ -106,6 +106,37 @@ private enum MenuBarRefreshRegression {
             return
         }
         let canvas = CGSize(width: 300, height: 150)
+        let viewport = MapViewport().changed(factor: 2, within: canvas)
+        let east = viewport.panned(.right, within: canvas)
+        try check(east.zoom == 2 && east.offset.width == -75 &&
+                  east.panned(.left, within: canvas) == viewport &&
+                  east.panned(.right, within: canvas).panned(.right, within: canvas).offset.width == -150,
+                  "keyboard and accessibility pan retain zoom and clamp at the edge")
+        let listenerFixture = PortProcess(port: 9050, protocolName: "udp", pid: 8723, user: "fixture", command: "service")
+        let criteria = PortViewModel.ListenerCriteria(search: "8723", transport: .udp)
+        try check(criteria.matches(listenerFixture) && !PortViewModel.ListenerCriteria(search: "8723", transport: .tcp).matches(listenerFixture),
+                  "menu and main listener criteria match PID and protocol together")
+        model.selectedCategory = .favorites
+        model.showMenuListeners(criteria)
+        try check(model.selectedCategory == .all && model.selectedProtocol == .udp && model.searchText == "8723",
+                  "matching listeners replace conflicting main window filters")
+        model.clearFilters()
+        let countryRows = [("fixture-a", "127.0.0.1:8000"), ("fixture-b", "127.0.0.1:9000")].map {
+            EstablishedConnection(localAddress: "127.0.0.1:3030", remoteAddress: $0.1, state: "ESTABLISHED",
+                                  pid: 123, processName: $0.0, user: "fixture")
+        }
+        let countries = CountrySnapshot(groups: [.init(id: .local, rows: [countryRows[0]]),
+                                                .init(id: .unknown, rows: [countryRows[1]])],
+                                       initial: nil, date: Date(), stale: false)
+        try check(countries.rows(in: nil, search: "fixture-b").count == 1 &&
+                  countries.rows(in: .local, search: "fixture-b").isEmpty,
+                  "all groups searches every group and a selected group stays scoped")
+        let emptyStates = [CountrySnapshot(groups: [], initial: nil, date: nil, stale: false),
+                           CountrySnapshot(groups: [], initial: nil, date: nil, stale: true),
+                           CountrySnapshot(groups: [], initial: nil, date: Date(), stale: false),
+                           CountrySnapshot(groups: [], initial: nil, date: Date(), stale: true), countries]
+        try check(Set(emptyStates.map(\.emptyMessage)).count == 5,
+                  "waiting, failed, latest empty, stale empty and filtered empty have separate messages")
         let zoomed = MapViewport().changed(factor: 30, translation: CGSize(width: -5000, height: 5000), within: canvas)
         try check(zoomed.zoom == 8 && zoomed.offset == CGSize(width: -1050, height: 525) &&
                   zoomed.changed(factor: 0.1, within: canvas) == MapViewport(),
@@ -116,6 +147,25 @@ private enum MenuBarRefreshRegression {
                   "manual launch shows Overview and automatic launches stay quiet")
         try check(MainWindowNavigation().selectedTab == .overview && MainTab.allCases.first == .overview,
                   "the workspace opens on Overview")
+        let history = OverviewHistory()
+        let point = OverviewHistory.Point(date: Date(), bytes: nil, active: 0, window: 5, allowed: nil, blocked: nil)
+        let initialRevision = history.revision
+        history.append(point, revision: initialRevision)
+        history.togglePause()
+        history.append(point, revision: history.revision)
+        try check(!history.canSample(history.revision) && history.points.count == 1,
+                  "reopening a paused Overview cannot start a sample")
+        history.togglePause()
+        history.append(point, revision: initialRevision)
+        try check(history.points.count == 1 && history.canSample(history.revision),
+                  "resume rejects a sample from before pause")
+        history.append(point, revision: history.revision)
+        try check(history.points.count == 2, "resume accepts new Overview points")
+        try check(OverviewHistory.mapStatus(last: nil, failed: false) == "Sampling TCP connections…" &&
+                  OverviewHistory.mapStatus(last: nil, failed: true) == "TCP unavailable" &&
+                  OverviewHistory.mapStatus(last: Date(), failed: true) != nil &&
+                  OverviewHistory.mapStatus(last: Date(), failed: false) == nil,
+                  "map status distinguishes pending, failed, stale and current snapshots")
         let endpoints = ["127.0.0.1:8000", "[::1]:443", "127.0.0.1:8000", "2001:db8::1", "127.0.0.1:9000"]
         let snapshot = endpoints.map {
             EstablishedConnection(localAddress: "127.0.0.1:3030", remoteAddress: $0, state: "ESTABLISHED",

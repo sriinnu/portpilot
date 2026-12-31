@@ -94,6 +94,18 @@ struct MapViewport: Equatable {
     var zoom: CGFloat = 1
     var offset = CGSize.zero
 
+    func panned(_ direction: MoveCommandDirection, within size: CGSize) -> Self {
+        let step: CGSize
+        switch direction {
+        case .left: step = CGSize(width: size.width / 4, height: 0)
+        case .right: step = CGSize(width: -size.width / 4, height: 0)
+        case .up: step = CGSize(width: 0, height: size.height / 4)
+        case .down: step = CGSize(width: 0, height: -size.height / 4)
+        @unknown default: return self
+        }
+        return changed(translation: step, within: size)
+    }
+
     func changed(factor: CGFloat = 1, translation: CGSize = .zero, within size: CGSize) -> Self {
         let scale = min(8, max(1, zoom * factor))
         func limit(_ distance: CGFloat, _ side: CGFloat) -> CGFloat {
@@ -161,6 +173,19 @@ struct CountryMap: View {
                     .onEnded { view = view.changed(translation: $0.translation, within: size) },
                          including: view.zoom > 1 ? .all : .none)
                 .onTapGesture(count: 2) { view = MapViewport() }
+                .focusable(view.zoom > 1)
+                .onMoveCommand { direction in view = view.panned(direction, within: size) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Country map")
+                .accessibilityHint("Zoom in, then use the arrow keys to pan.")
+                .accessibilityActions {
+                    if view.zoom > 1 {
+                        Button("Pan left") { view = view.panned(.left, within: size) }
+                        Button("Pan right") { view = view.panned(.right, within: size) }
+                        Button("Pan up") { view = view.panned(.up, within: size) }
+                        Button("Pan down") { view = view.panned(.down, within: size) }
+                    }
+                }
                 if route == nil && visible.zoom == 1 && !labels.isEmpty {
                     Label("This Mac", systemImage: "laptopcomputer")
                         .font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 4)

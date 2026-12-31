@@ -6,6 +6,19 @@ struct CountrySnapshot: Identifiable {
     let initial: EndpointCountries.Region?
     let date: Date?
     let stale: Bool
+
+    func rows(in region: EndpointCountries.Region?, search: String) -> [EstablishedConnection] {
+        let rows = region.map { id in groups.first { $0.id == id }?.rows ?? [] } ?? groups.flatMap(\.rows)
+        return ConnectionSearch(query: search).results(in: rows)
+    }
+
+    var emptyMessage: String {
+        if date == nil { return stale ? "TCP discovery failed before a snapshot was available." : "Waiting for the first TCP snapshot…" }
+        if groups.isEmpty {
+            return stale ? "The last successful snapshot had no established TCP connections." : "No established TCP connections in this snapshot."
+        }
+        return "No matching endpoints."
+    }
 }
 
 struct CountryExplorer: View {
@@ -18,17 +31,16 @@ struct CountryExplorer: View {
     init(snapshot: CountrySnapshot, inspect: @escaping (String) -> Void) {
         self.snapshot = snapshot
         self.inspect = inspect
-        _region = State(initialValue: snapshot.initial ?? snapshot.groups.first?.id)
+        _region = State(initialValue: snapshot.initial)
     }
 
-    private var group: EndpointCountries.Group? { snapshot.groups.first { $0.id == region } }
     private var matches: [EstablishedConnection] {
-        ConnectionSearch(query: search).results(in: group?.rows ?? [])
+        snapshot.rows(in: region, search: search)
     }
 
-    private func select(_ group: EndpointCountries.Group) {
+    private func select(_ group: EndpointCountries.Group?) {
         search = ""
-        region = group.id
+        region = group?.id
     }
 
     var body: some View {
@@ -45,10 +57,12 @@ struct CountryExplorer: View {
             Text("Estimated countries for established TCP peers. Known local listening ports are listed separately. Direction and server location can be uncertain, especially with proxies and VPNs.")
                 .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
             HStack(spacing: 16) {
-                CountryMap(groups: snapshot.groups, selected: region, select: select)
+                CountryMap(groups: snapshot.groups, selected: region) { select($0) }
                 Divider()
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 3) {
+                        Button("All groups") { select(nil) }
+                            .accessibilityAddTraits(region == nil ? .isSelected : [])
                         ForEach(snapshot.groups) { item in
                             Button { select(item) } label: {
                                 HStack {
@@ -66,13 +80,13 @@ struct CountryExplorer: View {
             }.frame(height: 228)
             Divider()
             HStack {
-                Text(region?.name ?? "Endpoints").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(region?.name ?? "All endpoints").font(.headline).accessibilityAddTraits(.isHeader)
                 Text("\(matches.count)").monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
                 TextField("Filter app, PID, IP or port", text: $search).frame(width: 230)
             }
             if matches.isEmpty {
-                Text(snapshot.groups.isEmpty ? "No established TCP connections in this snapshot." : "No matching endpoints.")
+                Text(snapshot.emptyMessage)
                     .foregroundStyle(.secondary)
                 Spacer()
             } else {

@@ -35,9 +35,12 @@ Only the most recent 180 aggregate samples are kept in window memory.
 Pick a time window for traffic and retained site decisions. TCP counts
 and top processes use the latest successful snapshot. Choose a port on
 the **Ports** diagram or a process to open its exact filter. No certificate
-probe runs. The Firewall row reads the
-saved filter configuration and current client state. Enabling and
-connecting are separate actions in **Firewall**.
+probe runs. Enabling and connecting are separate actions in **Firewall**.
+If the site controller is connected, Overview refreshes its status while
+sampling. The Firewall row summarizes account rules and active process
+lists. Mac decision history covers only the selected account or PID,
+shown beside each decision. A saved preference alone cannot confirm
+enforcement.
 
 ### Map remote endpoints
 
@@ -69,7 +72,9 @@ available from the group menu even without country data.
 Select a marker, pick a group or expand the map. Pinch or use **+** and
 **−** to zoom up to 8×, drag to pan and click the percentage to reset.
 Keyboard shortcuts are **⌘=**, **⌘−** and **⌘0** respectively.
-The expanded view freezes that snapshot. Filter by app, PID, IP or port.
+After zooming in, focus the map and pan with the arrow keys or the four
+VoiceOver pan actions. The expanded view freezes that snapshot. Choose
+**All groups** to search every endpoint by app, PID, IP or port.
 **Connections** searches the current list for that remote socket, so a
 connection that ended since the snapshot may no longer be present.
 
@@ -531,7 +536,10 @@ changes filter settings.
    returns a provider response. If approval or connection fails, stop.
 3. Run `/usr/bin/python3 scripts/filter_loopback.py process`. Refresh the
    process list, use the displayed PIDs, and follow the prompts. Check
-   pause, release, a confirmed drop and automatic expiry. For the block,
+   pause, release, a confirmed drop and automatic expiry. Wait for the
+   prompt before arming Pause. The manual release check must finish within
+   28 seconds of that prompt, including confirmation time. If the check
+   times out, clear the rule and start again. For the block,
    use the exact IP and target port printed by the script. It checks that
    the original socket remains usable, the same client can reach the
    control port and the other client can reach the target. Closing the

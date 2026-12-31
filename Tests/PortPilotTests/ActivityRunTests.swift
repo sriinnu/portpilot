@@ -15,6 +15,20 @@ final class ActivityRunTests: XCTestCase {
         return path
     }
 
+    func testArchiveRejectsMultilinkLockBeforeChangingPermissions() throws {
+        let directory = try temp()
+        let original = directory.appendingPathComponent("fixture")
+        let manager = FileManager.default
+        XCTAssertTrue(manager.createFile(atPath: original.path, contents: Data()))
+        try manager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: original.path)
+        try manager.linkItem(at: original, to: directory.appendingPathComponent(".activity-runs.lock"))
+        let archive = ActivityArchive(directory: directory)
+        XCTAssertThrowsError(try archive.save(finished([listener])))
+        let attributes = try manager.attributesOfItem(atPath: original.path)
+        XCTAssertEqual(attributes[.posixPermissions] as? NSNumber, NSNumber(value: 0o644))
+        XCTAssertTrue(try archive.load().isEmpty)
+    }
+
     private func finished(_ links: Set<ActivityLink>) -> ActivityRun {
         var run = ActivityRun(name: "Private project", started: origin)
         run.record(links, at: origin)

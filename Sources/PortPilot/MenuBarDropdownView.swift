@@ -11,19 +11,15 @@ struct MenuBarDropdownView: View {
     let onSponsors: () -> Void
     @State private var search = ""
     @State private var pane: MainTab = .ports
-    @State private var protocolFilter = "All"
+    @State private var protocolFilter: PortViewModel.ProtocolFilter = .all
 
     private var direction: VisualTheme { settings.visualTheme }
     private func interfaceFont(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design? = nil) -> Font {
         PortPilotTypography.font(direction: direction, size: size, weight: weight, design: design)
     }
 
-    private var ports: [PortProcess] {
-        viewModel.ports.filter { port in
-            (protocolFilter == "All" || port.protocolName.uppercased() == protocolFilter) &&
-            (search.isEmpty || "\(port.command) \(port.port) \(port.pid) \(port.user) \(port.protocolName)".localizedCaseInsensitiveContains(search))
-        }
-    }
+    private var criteria: PortViewModel.ListenerCriteria { .init(search: search, transport: protocolFilter) }
+    private var ports: [PortProcess] { viewModel.ports.filter(criteria.matches) }
     private var focused: PortProcess? { ports.first { $0.id == viewModel.selectedPort?.id } ?? ports.first }
     private var featuresSelection: Bool { direction == .focus || direction == .play || direction == .orbit }
 
@@ -142,13 +138,13 @@ struct MenuBarDropdownView: View {
         HStack {
             Text(direction == .shell ? "❯ pp ports" : "\(ports.count) shown").font(interfaceFont(size: 9, design: .monospaced)).foregroundStyle(.secondary)
             Spacer()
-            Picker("Protocol", selection: $protocolFilter) { ForEach(["All", "TCP", "UDP", "UNIX"], id: \.self) { Text($0).tag($0) } }
+            Picker("Protocol", selection: $protocolFilter) { ForEach([PortViewModel.ProtocolFilter.all, .tcp, .udp, .unix], id: \.self) { Text($0 == .all ? "All" : $0.rawValue.uppercased()).tag($0) } }
                 .labelsHidden().frame(width: 90).controlSize(.mini).accessibilityLabel("Listener protocol")
         }
         if ports.isEmpty {
             VStack(spacing: 10) {
                 Text(search.isEmpty ? (viewModel.isLoading ? "Reading listeners…" : viewModel.lastRefresh == nil ? "No completed snapshot yet." : "No listeners in this view.") : "No matching listeners.")
-                if !search.isEmpty || protocolFilter != "All" { Button("Clear search and filter") { search = ""; protocolFilter = "All" } }
+                if !search.isEmpty || protocolFilter != .all { Button("Clear search and filter") { search = ""; protocolFilter = .all } }
             }.font(interfaceFont(size: 11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 36)
         } else {
             if featuresSelection && search.isEmpty, let port = focused { featured(port) }
@@ -160,7 +156,10 @@ struct MenuBarDropdownView: View {
             } else {
                 ForEach(Array(ports.filter { !featuresSelection || !search.isEmpty || $0.id != focused?.id }.prefix(8))) { row($0) }
             }
-            Button("All \(ports.count) matching listeners →") { open(.ports) }.font(interfaceFont(size: 10)).foregroundStyle(Theme.paletteAccent).padding(.vertical, 6)
+            Button("All \(ports.count) matching listeners →") {
+                viewModel.showMenuListeners(criteria)
+                open(.ports)
+            }.font(interfaceFont(size: 10)).foregroundStyle(Theme.paletteAccent).padding(.vertical, 6)
         }
     }
     private func groupName(_ port: PortProcess) -> String {

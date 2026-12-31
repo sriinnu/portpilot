@@ -14,10 +14,30 @@ final class OverviewHistory: ObservableObject {
 
     @MainActor lazy var countries = CountryStore()
     @Published private(set) var points: [Point] = []
-    @Published var paused = false
+    @Published private(set) var paused = false
+    @Published private(set) var revision = 0
 
-    func append(_ point: Point) {
+    func refresh() {
+        if !paused { revision += 1 }
+    }
+
+    func togglePause() {
+        revision += 1
+        paused.toggle()
+    }
+
+    func canSample(_ token: Int) -> Bool {
+        !paused && token == revision && !Task.isCancelled
+    }
+
+    func append(_ point: Point, revision token: Int) {
+        guard canSample(token) else { return }
         points = Array((points + [point]).suffix(180))
+    }
+
+    static func mapStatus(last: Date?, failed: Bool) -> String? {
+        if last == nil { return failed ? "TCP unavailable" : "Sampling TCP connections…" }
+        return failed ? "Refresh failed · showing the last TCP snapshot" : nil
     }
 }
 
@@ -33,7 +53,6 @@ struct Overview: View {
     @State private var window = 5
     @State private var linkCheck = false
     @State private var newRoute = false
-    @State private var revision = 0
     @State private var services: [VPNService]?
     @State private var vpnChecked = false
     @State private var relays: [UUID: RelaySnapshot] = [:]
@@ -64,7 +83,7 @@ struct Overview: View {
             }
         }
         #if PORTPILOT_NETWORK_FILTER
-        add(filter.sites, "Mac filter", nil)
+        if filter.connected { add(filter.sites, filter.overviewTarget, nil) }
         #endif
         for route in viewModel.proxySessions {
             if let name = route.agentRoute?.name, let sites = relays[route.id]?.sites {
@@ -76,7 +95,7 @@ struct Overview: View {
 
     private var filterStatus: String {
         #if PORTPILOT_NETWORK_FILTER
-        if filter.connected { return filter.sites.active ? "Site rules active" : "Connected · no site rules" }
+        if filter.connected { return filter.overviewStatus }
         return filter.setup == .enabled ? "Enabled · disconnected" : filter.setup.rawValue
         #else
         return "Route rules only"
@@ -126,7 +145,7 @@ struct Overview: View {
         .themedSheet(item: $explorer) { item in
             CountryExplorer(snapshot: item) { remote in open(.network, nil, .init(query: remote)) }
         }
-        .task(id: revision) { await sample() }
+        .task(id: history.revision) { [revision = history.revision] in await sample(revision) }
     }
 
     private var header: some View {
@@ -148,33 +167,36 @@ struct Overview: View {
                 ForEach([1, 5, 15], id: \.self) { Text("\($0)m").tag($0) }
             }.pickerStyle(.segmented).labelsHidden().frame(width: 142)
             Button {
-                history.paused.toggle()
-                revision += 1
+                history.togglePause()
             } label: {
                 Label(history.paused ? "Resume" : "Pause", systemImage: history.paused ? "play.fill" : "pause.fill")
             }.help("Pause or resume Overview sampling only")
-            Button { revision += 1 } label: { Image(systemName: "arrow.clockwise") }
+            Button { history.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                .disabled(history.paused)
                 .keyboardShortcut("r", modifiers: .command).accessibilityLabel("Refresh Overview")
         }
     }
 
-    @MainActor private func sample() async {
+    @MainActor private func sample(_ revision: Int) async {
         var baseline: TrafficSample?
         var last: Date?
         var first = true
-        while !Task.isCancelled {
+        while history.canSample(revision) {
             let visible = NSApp.windows.contains { $0 is PortPilotWindow && $0.title == "PortPilot" && $0.occlusionState.contains(.visible) }
             if first || visible {
                 if !viewModel.isLoadingAllConnections { viewModel.refreshAllConnections() }
-                if first {
-                    #if PORTPILOT_NETWORK_FILTER
+                #if PORTPILOT_NETWORK_FILTER
+                if filter.connected {
+                    filter.refreshOverview()
+                } else if first {
                     await filter.inspect()
-                    #endif
                 }
+                guard history.canSample(revision) else { return }
+                #endif
                 let result = await Task.detached(priority: .utility) {
                     (try? TrafficSample.read(), VPNService.read())
                 }.value
-                guard !Task.isCancelled else { return }
+                guard history.canSample(revision) else { return }
                 services = result.1
                 vpnChecked = true
                 let now = Date()
@@ -190,9 +212,9 @@ struct Overview: View {
                 })
                 let rows = receipts
                 history.append(.init(date: now, bytes: delta, active: viewModel.allConnectionsError == nil ? active : nil,
-                                     window: window, allowed: count(rows, allowed: true), blocked: count(rows, allowed: false)))
+                                     window: window, allowed: count(rows, allowed: true), blocked: count(rows, allowed: false)),
+                               revision: revision)
                 first = false
-                if history.paused { return }
             } else {
                 baseline = nil
                 last = nil
@@ -260,23 +282,29 @@ struct Overview: View {
                     if showingPorts { open(.network, nil, .init()) }
                     else { explore(nil) }
                 } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                .disabled(!showingPorts && active == nil)
                 .help(showingPorts ? "View connections" : "Expand map and browse endpoints")
                 .accessibilityLabel(showingPorts ? "View connections" : "Expand map and browse endpoints")
             }
             if showingPorts {
-                ConnectionMap(nodes: nodes) { port in open(.network, nil, .init(field: .remote, query: String(port))) }
+                ConnectionMap(nodes: nodes, status: mapStatus) { port in open(.network, nil, .init(field: .remote, query: String(port))) }
                 Text("Top remote ports  ·  Select a port to see connections").font(.caption).foregroundStyle(.secondary)
             } else {
                 CountrySummary(store: history.countries, rows: viewModel.allConnections, ports: viewModel.ports,
-                               select: explore, status: active == nil ? (viewModel.allConnectionsError == nil ?
-                               "Sampling TCP connections…" : "TCP unavailable") : nil)
+                               select: explore, status: mapStatus)
             }
         }.padding(15).overviewCard()
     }
 
+    private var mapStatus: String? {
+        OverviewHistory.mapStatus(last: viewModel.lastSuccessfulAllConnectionsRefresh,
+                                  failed: viewModel.allConnectionsError != nil)
+    }
+
     private func explore(_ region: EndpointCountries.Region?) {
+        guard let last = viewModel.lastSuccessfulAllConnectionsRefresh else { return }
         let groups = EndpointCountries.groups(viewModel.allConnections, ports: viewModel.ports, using: history.countries.index)
-        explorer = CountrySnapshot(groups: groups, initial: region, date: viewModel.lastSuccessfulAllConnectionsRefresh,
+        explorer = CountrySnapshot(groups: groups, initial: region, date: last,
                                    stale: viewModel.allConnectionsError != nil)
     }
 

@@ -103,9 +103,11 @@ class Client:
             print(f"{self.label} {host} reached the target.")
 
 
-def process_checks(a, b):
-    confirm("In Process policies, connect and Pause new for A with no scope. Confirm promptly.")
+def manual_release(a, b):
+    # The provider starts its deadline when the operator arms the rule.
+    # Starting before the prompt includes the time spent confirming it.
     start = time.monotonic()
+    confirm("In Process policies, connect and arm a fresh Pause new for A with no scope. Confirm promptly.")
     a.start()
     a.quiet(2)
     a.existing()
@@ -114,6 +116,10 @@ def process_checks(a, b):
     a.receive(5).close()
     if time.monotonic() - start >= 28:
         raise RuntimeError("release too close to expiry to distinguish from timeout")
+
+
+def process_checks(a, b):
+    manual_release(a, b)
     port = a.listener.getsockname()[1]
     confirm(f"For A, set IP {IP} and port {port}, then Block new. Confirm both fields on the rule. Leave B unrestricted.")
     a.check(denied=True)

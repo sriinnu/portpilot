@@ -121,7 +121,8 @@ struct WebsiteReport: Sendable {
             let (destination, response, outer) = entry
             let final = n == chain.count - 1 ? page : [:]
             let port = integer(response["remotePort"], range: 1...65535) ?? destination.port
-            let current = ip(response["remoteIPAddress"]) ?? ip(final["ip"])
+            let pageIP = ip(final["ip"])
+            let current = ip(response["remoteIPAddress"]) ?? pageIP
             var addresses = current.map { [$0] } ?? []
             for address in metadata.dns[destination.host] ?? [] where !addresses.contains(address) {
                 if addresses.count >= 32 { incomplete = true; break }
@@ -129,7 +130,7 @@ struct WebsiteReport: Sendable {
             }
             let peers = addresses.map { address -> Peer in
                 let connected = address == current
-                let source = connected ? final : [:]
+                let source = connected && address == pageIP ? final : [:]
                 let location = (connected ? outer["geoip"] as? Object : nil) ?? metadata.geo[address] ?? [:]
                 let network = (connected ? outer["asn"] as? Object : nil) ?? metadata.asn[address] ?? [:]
                 let socket = address.contains(":") ? "[\(address)]:443" : "\(address):443"

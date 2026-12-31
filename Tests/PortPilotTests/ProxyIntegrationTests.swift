@@ -649,6 +649,28 @@ final class ProxyIntegrationTests: XCTestCase {
 
     #endif
 
+    func testUnreachableTargetDoesNotCountQueuedBytes() throws {
+        let target = try LoopbackEcho()
+        let manager = TCPProxyManager()
+        defer { manager.stopAll() }
+        eventually { target.port != nil }
+        let session = try start(manager, target: target, idle: 1)
+        target.stop()
+        eventually { target.isStopped }
+        let connection = client(session.listenPort)
+        defer { connection.cancel() }
+        connection.send(content: Data("unforwarded".utf8), completion: .contentProcessed { _ in })
+        eventually {
+            manager.networkSnapshot(id: session.id)?.events.contains {
+                $0.connectionID != nil && [.idle, .failed].contains($0.kind)
+            } == true
+        }
+        let events = try XCTUnwrap(manager.networkSnapshot(id: session.id)).events
+        XCTAssertTrue(events.contains { $0.kind == .admitted })
+        XCTAssertTrue(events.allSatisfy { $0.bytes == 0 })
+        XCTAssertEqual(manager.getSession(id: session.id)?.bytesForwarded, 0)
+    }
+
     func testPauseBothDirectionsAndResumeWithoutOverridingIndividualHold() throws {
         let target = try LoopbackEcho(respondAfterEOF: true)
         let manager = TCPProxyManager()
@@ -663,7 +685,8 @@ final class ProxyIntegrationTests: XCTestCase {
         try manager.apply(.pause(key), to: id)
         try manager.apply(.setPolicy(.paused), to: id)
         var received: Data?
-        connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { data, _, _, _ in received = data }
+        // Drain both the pushed response and the target's echo before checking byte counts.
+        connection.receive(minimumIncompleteLength: 8, maximumLength: 8) { data, _, _, _ in received = data }
         connection.send(content: Data("ping".utf8), contentContext: .finalMessage, isComplete: true,
                         completion: .contentProcessed { _ in })
         target.push(Data("pong".utf8))
@@ -677,8 +700,11 @@ final class ProxyIntegrationTests: XCTestCase {
         XCTAssertNil(received)
         XCTAssertEqual(manager.getSession(id: id)?.bytesForwarded, 0)
         try manager.apply(.resume(key), to: id)
-        eventually { received == Data("pong".utf8) && target.lastRequest == Data("ping".utf8) }
+        eventually { received == Data("pongping".utf8) && target.lastRequest == Data("ping".utf8) }
         eventually { manager.networkSnapshot(id: id)?.flows.isEmpty == true }
+        // Four bytes each for the request, the pushed response and the echo after EOF.
+        XCTAssertEqual(manager.getSession(id: id)?.bytesForwarded, 12)
+        XCTAssertEqual(manager.networkSnapshot(id: id)?.events.last(where: { $0.connectionID == key })?.bytes, 12)
         XCTAssertThrowsError(try manager.apply(.disconnect(key), to: id))
     }
 

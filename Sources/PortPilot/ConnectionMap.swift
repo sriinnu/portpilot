@@ -16,6 +16,7 @@ struct ConnectionMap: View {
     }
 
     let nodes: [Node]
+    var status: String? = nil
     let select: (Int) -> Void
 
     private static let slots: [CGPoint] = [
@@ -73,7 +74,14 @@ struct ConnectionMap: View {
                         .position(location(i, size))
                     }
                 } else {
-                    Text("No remote ports to plot").padding(8).background(Theme.Surface.windowBackground, in: Capsule())
+                    Text(status ?? "No remote ports to plot").padding(8).background(Theme.Surface.windowBackground, in: Capsule())
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if !nodes.isEmpty, let status {
+                    Text(status).font(.caption).padding(5)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                        .allowsHitTesting(false)
                 }
             }
         }

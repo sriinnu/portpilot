@@ -234,6 +234,26 @@ class PortViewModel: ObservableObject {
         case all = "All"
     }
 
+    struct ListenerCriteria {
+        let search: String
+        let transport: ProtocolFilter
+
+        func matches(_ port: PortProcess) -> Bool {
+            guard transport == .all || port.protocolName.caseInsensitiveCompare(transport.rawValue) == .orderedSame else { return false }
+            guard !search.isEmpty else { return true }
+            return "\(port.command) \(port.port) \(port.pid) \(port.user) \(port.protocolName)".localizedCaseInsensitiveContains(search)
+        }
+    }
+
+    /// The menu lists the current scan, without the main window's category and source filters.
+    func showMenuListeners(_ criteria: ListenerCriteria) {
+        selectedCategory = .all
+        selectedSourceFilter = .all
+        hideSystemProcesses = false
+        selectedProtocol = criteria.transport
+        searchText = criteria.search
+    }
+
     private var cancellables: Set<AnyCancellable> = []
 
     init(startThreatMonitor: Bool = true) {
@@ -696,9 +716,8 @@ class PortViewModel: ObservableObject {
             result = result.filter { !ProcessClassifier.shared.isSystemProcess(pid: $0.pid) }
         }
 
-        if selectedProtocol != .all {
-            result = result.filter { $0.protocolName.lowercased() == selectedProtocol.rawValue.lowercased() }
-        }
+        let criteria = ListenerCriteria(search: searchText, transport: selectedProtocol)
+        result = result.filter(criteria.matches)
 
         if selectedSourceFilter != .all {
             result = result.filter { matchesSourceFilter(selectedSourceFilter, for: $0) }
@@ -716,16 +735,6 @@ class PortViewModel: ObservableObject {
             default: targetCategory = .custom
             }
             result = result.filter { categorizePort($0) == targetCategory }
-        }
-
-        if !searchText.isEmpty {
-            let searchLower = searchText.lowercased()
-            result = result.filter {
-                $0.command.lowercased().contains(searchLower) ||
-                $0.user.lowercased().contains(searchLower) ||
-                String($0.port).contains(searchLower) ||
-                $0.protocolName.lowercased().contains(searchLower)
-            }
         }
 
         filteredPorts = result

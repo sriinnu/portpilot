@@ -26,6 +26,9 @@ jobs:
       - name: Test network extension signing with synthetic profiles
         run: python3 -B scripts/test_network_filter_signing.py
 
+      - name: Test loopback acceptance timing with a simulated clock
+        run: python3 -B scripts/test_filter_loopback.py
+
       - name: Run tests
         run: swift test
 

@@ -44,9 +44,12 @@ enum WebsiteScanner {
         guard status != 404, let receipt = try JSONSerialization.jsonObject(with: data) as? Object,
               let id = WebsiteReport.uuid(receipt) else { throw Failure.malformed }
         guard (receipt["visibility"] as? String)?.lowercased() == "unlisted" else { throw Failure.visibility }
-        if let echoed = receipt["url"] as? String, try RemoteDestination(echoed).address != target.address {
-            throw Failure.mismatch
+        func validateEcho(_ object: Object) throws {
+            guard let echoed = object["url"] else { return }
+            guard let url = echoed as? String, let destination = try? RemoteDestination(url),
+                  !destination.removedParameters, destination.address == target.address else { throw Failure.mismatch }
         }
+        try validateEcho(receipt)
 
         for _ in 0..<18 {
             try await wait()
@@ -56,6 +59,7 @@ enum WebsiteScanner {
                       let task = pending["task"] as? Object, WebsiteReport.uuid(task) == id,
                       (task["visibility"] as? String)?.lowercased() == "unlisted",
                       task["success"] as? Bool != false else { throw Failure.failed }
+                try validateEcho(task)
                 continue
             }
             guard code == 200 else { throw Failure.failed }

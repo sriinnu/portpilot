@@ -17,6 +17,37 @@ import SystemExtensions
 
 extension NEFilterManager: FilterPreferences {}
 
+// The site and process panels control the same macOS preferences singleton.
+// Keep each load/save/readback together, including the preceding OS approval.
+@MainActor
+private final class FilterPreferenceCoordinator {
+    static let shared = FilterPreferenceCoordinator()
+    private var owner: UUID?
+    private var readers: [CheckedContinuation<Void, Never>] = []
+
+    func begin() -> UUID? {
+        guard owner == nil else { return nil }
+        let lease = UUID()
+        owner = lease
+        return lease
+    }
+
+    func beginRead() async -> UUID {
+        while true {
+            if let lease = begin() { return lease }
+            await withCheckedContinuation { readers.append($0) }
+        }
+    }
+
+    func end(_ lease: UUID) {
+        guard owner == lease else { return }
+        owner = nil
+        let waiting = readers
+        readers.removeAll()
+        for reader in waiting { reader.resume() }
+    }
+}
+
 @MainActor
 final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDelegate {
     // Keep the site controller alive when the sheet closes. Process holds
@@ -48,20 +79,30 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
     private var request: OSSystemExtensionRequest?
     private var sequence = 0
     private var updatingPreferences = false
+    private var activationLease: UUID?
+    private let preferences: FilterPreferences?
+    private let coordinator = FilterPreferenceCoordinator.shared
 
-    init(_ scope: Scope) {
+    init(_ scope: Scope, preferences: FilterPreferences? = nil) {
+        self.preferences = preferences
         self.scope = scope
         super.init()
     }
 
     // A saved preference is not a provider receipt. This inspection must never
     // install, authorize, enable, or connect to anything.
-    func inspect(_ manager: FilterPreferences = NEFilterManager.shared()) async {
+    func inspect(_ override: FilterPreferences? = nil) async {
         guard !connected, !pending else { return }
         pending = true
         status = "Reading filter configuration…"
         let current = sequence
-        defer { if current == sequence { pending = false } }
+        let lease = await coordinator.beginRead()
+        defer {
+            coordinator.end(lease)
+            if current == sequence { pending = false }
+        }
+        guard current == sequence else { return }
+        let manager = override ?? preferences ?? NEFilterManager.shared()
         do {
             try await manager.loadFromPreferences()
             guard current == sequence else { return }
@@ -113,6 +154,8 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
             status = "This build needs a signed and provisioned system extension."
             return
         }
+        guard let lease = beginConfiguration() else { return }
+        activationLease = lease
         let activation = OSSystemExtensionRequest.activationRequest(forExtensionWithIdentifier: FilterIdentity.provider, queue: .main)
         activation.delegate = self
         request = activation
@@ -137,8 +180,15 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
         Task { @MainActor in
             guard self.request === request else { return }
             self.request = nil
-            if result == .completed { configure(enable: true) }
-            else { pending = false; status = "Restart macOS to finish activation, then enable the filter." }
+            guard let lease = self.activationLease else { return }
+            self.activationLease = nil
+            if result == .completed {
+                configure(enable: true, manager: preferences ?? NEFilterManager.shared(), lease: lease)
+            } else {
+                coordinator.end(lease)
+                pending = false
+                status = "Restart macOS to finish activation, then enable the filter."
+            }
         }
     }
 
@@ -146,19 +196,38 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
         Task { @MainActor in
             guard self.request === request else { return }
             self.request = nil
+            endActivation()
             pending = false
             status = Self.diagnostic(error, action: "activate the extension")
         }
     }
 
-    func configure(enable: Bool, manager: FilterPreferences = NEFilterManager.shared()) {
-        guard !updatingPreferences else { return }
+    private func beginConfiguration() -> UUID? {
+        guard let lease = coordinator.begin() else {
+            status = "Another filter settings operation is in progress. Try again when it finishes."
+            return nil
+        }
+        return lease
+    }
+
+    private func endActivation() {
+        if let activationLease { coordinator.end(activationLease) }
+        activationLease = nil
+    }
+
+    func configure(enable: Bool, manager: FilterPreferences? = nil) {
+        guard !pending, let lease = beginConfiguration() else { return }
+        configure(enable: enable, manager: manager ?? preferences ?? NEFilterManager.shared(), lease: lease)
+    }
+
+    private func configure(enable: Bool, manager: FilterPreferences, lease: UUID) {
         updatingPreferences = true
         pending = true
         status = enable ? "Enabling filter…" : "Disabling filter…"
         let current = sequence
         Task {
             defer {
+                coordinator.end(lease)
                 if current == sequence {
                     updatingPreferences = false
                     pending = false
@@ -249,7 +318,7 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
                     self.clearChannel()
                     return
                 }
-                self.disconnect("Provider offline. No confirmed rules. Check filter approval and reconnect.")
+                self.providerUnavailable("Provider offline. No confirmed rules.")
             }
         }
         channel.invalidationHandler = lost
@@ -282,7 +351,7 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
                 guard let self, current == self.sequence, self.pending else { return }
                 self.pending = false
                 guard let data, let result = try? JSONDecoder().decode(FilterReply.self, from: data) else {
-                    self.disconnect("No confirmation from the provider. Check filter status, version and permissions.")
+                    self.providerUnavailable("No confirmation from the provider. Check filter status, version and permissions.")
                     return
                 }
                 if self.scope == .sites {
@@ -324,7 +393,20 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { complete(nil) }
     }
 
+    private func providerUnavailable(_ reason: String) {
+        disconnect(reason)
+        setup = .unknown
+        let current = sequence
+        Task {
+            guard current == sequence else { return }
+            await inspect()
+            guard current == sequence, !connected else { return }
+            status = reason + " " + status
+        }
+    }
+
     func disconnect(_ reason: String) {
+        endActivation()
         sequence += 1
         request?.delegate = nil
         request = nil
@@ -346,5 +428,28 @@ final class FilterClient: NSObject, ObservableObject, OSSystemExtensionRequestDe
         subjectAvailable = true
         refusal = nil
         connected = false
+    }
+}
+
+// The provider returns account policy and every active process list alongside
+// the selected target's decision history. Only that history is target-specific.
+extension FilterClient {
+    var overviewStatus: String {
+        guard connected else { return "Site rules unavailable" }
+        if siteSubjects.isEmpty {
+            return accountActive ? "Account rules active" : "Connected · no site rules"
+        }
+        let processes = siteSubjects.count == 1 ? "1 process" : "\(siteSubjects.count) processes"
+        return accountActive ? "Account + \(processes)" : "Rules for \(processes)"
+    }
+
+    var overviewTarget: String {
+        siteSubject.map { "Mac · PID \($0.pid)" } ?? "Mac · account"
+    }
+
+    func refreshOverview() {
+        // Never open a provider session or replace an in-flight command.
+        guard scope == .sites, connected, !pending else { return }
+        send()
     }
 }
