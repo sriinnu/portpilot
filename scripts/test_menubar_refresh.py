@@ -6,10 +6,14 @@ registration, notifications, crontab, Guard, or real app preferences are used.
 The test opens a temporary native popover and loopback-only TCP listeners.
 """
 from pathlib import Path
+import argparse
 import os
 import subprocess
 import tempfile
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--compile-only", action="store_true", help="Skip UI checks on a headless Mac")
+args = parser.parse_args()
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "menubar-regression"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -47,8 +51,11 @@ with (OUT / "compile.log").open("w") as log:
                             stdout=log, stderr=subprocess.STDOUT)
 if result.returncode:
     print(f"Native compilation failed: {OUT / 'compile.log'}", flush=True)
+    print("\n".join((OUT / "compile.log").read_text().splitlines()[-30:]))
     raise SystemExit(result.returncode)
 print("Native compilation passed", flush=True)
+if args.compile_only:
+    raise SystemExit(0)
 for arguments, extra_rule in (
     ([], ''),
     (["--deny-discovery"], '(deny process-exec (literal "/usr/sbin/lsof"))'),

@@ -387,6 +387,9 @@ active share. The host can forward results to a remote model. There is no
 admin TCP port. Neither the grant ID nor the tool arguments can select another
 listener through an existing MCP session. Input lines are capped at 64 KiB.
 The app sends a fixed schema under 4 KiB without request strings or addresses.
+The client waits for the socket to close before decoding a snapshot. All
+fragments share a one-second read deadline. Empty, oversized, incomplete
+or timed-out replies leave the snapshot unavailable.
 
 **Revoke access**, selecting another listener, closing Connections, stopping
 the listener or reaching the deadline ends future reads. Previously sent
@@ -455,8 +458,16 @@ With XcodeGen, the resolved packages and existing local caches:
 ```sh
 swift test --disable-automatic-resolution --skip-update --disable-prefetching
 swift build --product portpilot --disable-automatic-resolution --skip-update --disable-prefetching
+ruby scripts/check_network_sources.rb
+python3 -B scripts/test_menubar_refresh.py
 bash scripts/check-network-filter.sh
 ```
+
+The Ruby check uses the two project manifests and the macOS SDK to compile
+the combined host and the provider separately. It needs no signing identities
+or Swift packages. The native regression uses a temporary home, a test popover
+and loopback listeners. Pass `--compile-only` on a Mac without a desktop session.
+Neither check launches the installed app or activates the system filter.
 
 On macOS, add `--filter FilterSessionTests` to the Swift test command to
 exercise the app client and provider over anonymous, same-process XPC

@@ -29,6 +29,18 @@ jobs:
       - name: Test loopback acceptance timing with a simulated clock
         run: python3 -B scripts/test_filter_loopback.py
 
+      - name: Compile combined app and network provider without signing
+        run: ruby scripts/check_network_sources.rb
+
+      - name: Check native menu bar refresh
+        run: |
+          if [[ "$(stat -f %u /dev/console)" == "$(id -u)" ]]; then
+            python3 -B scripts/test_menubar_refresh.py
+          else
+            echo "::notice::No interactive session. Compiling the native fixture only."
+            python3 -B scripts/test_menubar_refresh.py --compile-only
+          fi
+
       - name: Run tests
         run: swift test
 

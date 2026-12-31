@@ -381,7 +381,7 @@ exercise macOS flow delivery and enforcement.
 
 The Xcode scheme for the CLI target is `PortPilotCLI`, not `portpilot` — the two scheme names collide on case-insensitive filesystems (see CHANGELOG 3.1.0).
 
-CI (`.github/workflows/build.yml`) runs `swift test` on macOS and Linux and builds unsigned internal validation binaries and the app. It publishes nothing: release assets, npm and the Homebrew cask are published by the operator from signed `main` and a signed tag.
+CI (`.github/workflows/build.yml`) runs `swift test` on macOS and Linux and builds internal validation binaries. The macOS job also [compiles the combined app and firewall provider](docs/NETWORK_CONTROLS.md#local-checks) without signing. It runs the native menu bar fixture when a desktop session is available and only compiles it on headless runners. Live firewall checks require a signed installation and operator approval. CI publishes nothing. The operator publishes release assets, npm and the Homebrew cask from signed `main` and a signed tag.
 
 ### npm scripts
 

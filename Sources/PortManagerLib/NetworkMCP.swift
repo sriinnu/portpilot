@@ -33,6 +33,59 @@ private struct NetworkDigest: Codable {
     }
 }
 
+/// One digest per connection. Only EOF ends the frame, and fragments share one time budget.
+enum NetworkDigestStream {
+    private static let limit = 4096
+
+    private static func ready(_ fd: Int32, _ event: Int32, until deadline: ContinuousClock.Instant) -> Bool {
+        var state = pollfd(fd: fd, events: Int16(event), revents: 0)
+        while true {
+            let remaining = ContinuousClock.now.duration(to: deadline)
+            guard remaining > .zero else { return false }
+            let milliseconds = ceil(remaining / .milliseconds(1))
+            let result = poll(&state, 1, Int32(min(milliseconds, Double(Int32.max))))
+            if result < 0 && errno == EINTR { continue }
+            // A closed writer can still have unread bytes waiting on the socket.
+            let allowed = event == POLLIN ? POLLIN | POLLHUP : POLLOUT
+            return result > 0 && state.revents & Int16(allowed) != 0 && ContinuousClock.now < deadline
+        }
+    }
+
+    static func read(from fd: Int32, until deadline: ContinuousClock.Instant = .now + .seconds(1),
+                     receive: (Int32, UnsafeMutableRawPointer, Int, Int32) -> Int = Darwin.recv) -> Data? {
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 512)
+        while data.count < limit && ready(fd, POLLIN, until: deadline) {
+            let n = receive(fd, &buffer, min(buffer.count, limit - data.count), MSG_DONTWAIT)
+            if n == 0 { return data.isEmpty ? nil : data }
+            if n < 0 {
+                if errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK { continue }
+                return nil
+            }
+            data.append(contentsOf: buffer.prefix(n))
+        }
+        return nil
+    }
+
+    static func write(_ data: Data, to fd: Int32, until deadline: ContinuousClock.Instant,
+                      transmit: (Int32, UnsafeRawPointer?, Int, Int32) -> Int = Darwin.send,
+                      active: () -> Bool) -> Bool {
+        guard !data.isEmpty, data.count < limit else { return false }
+        return data.withUnsafeBytes { bytes in
+            var offset = 0
+            while offset < bytes.count {
+                guard ready(fd, POLLOUT, until: deadline), active(), ContinuousClock.now < deadline else { return false }
+                let part = UnsafeRawBufferPointer(rebasing: bytes[offset...])
+                let n = transmit(fd, part.baseAddress, part.count, MSG_DONTWAIT)
+                if n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) { continue }
+                guard n > 0 else { return false }
+                offset += n
+            }
+            return true
+        }
+    }
+}
+
 /// One local, read-only view for the same OS user. No client-supplied request is read.
 public final class NetworkGrant {
     public let id: UUID
@@ -74,9 +127,10 @@ public final class NetworkGrant {
             guard Self.sameUser(peer), fcntl(peer, F_SETFD, FD_CLOEXEC) == 0,
                   setsockopt(peer, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout.size(ofValue: on))) == 0 else { return }
             let digest = NetworkDigest(snapshot, manager.httpReader(id: session).snapshot())
-            guard let data = try? JSONEncoder().encode(digest), data.count < 4096, self.active,
-                  manager.getSession(id: session)?.isActive == true else { return }
-            _ = data.withUnsafeBytes { send(peer, $0.baseAddress, $0.count, MSG_DONTWAIT) }
+            guard let data = try? JSONEncoder().encode(digest) else { return }
+            _ = NetworkDigestStream.write(data, to: peer, until: min(self.deadline, .now + .seconds(1))) {
+                self.active && manager.getSession(id: session)?.isActive == true
+            }
         }
         stream.activate()
         queue.asyncAfter(deadline: .now() + 600) { [weak self] in self?.revoke() }
@@ -119,14 +173,11 @@ public final class NetworkGrant {
     }
 
     fileprivate static func fetch(_ id: UUID) -> String? {
+        let deadline = ContinuousClock.now + .seconds(1)
         guard let fd = try? openSocket(id, bindListener: false) else { return nil }
         defer { close(fd) }
-        var state = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-        guard sameUser(fd), poll(&state, 1, 1000) > 0 else { return nil }
-        var bytes = [UInt8](repeating: 0, count: 4096)
-        let count = recv(fd, &bytes, bytes.count, 0)
-        guard count > 0, count < bytes.count,
-              let value = try? JSONDecoder().decode(NetworkDigest.self, from: Data(bytes.prefix(count))),
+        guard sameUser(fd), let data = NetworkDigestStream.read(from: fd, until: deadline),
+              let value = try? JSONDecoder().decode(NetworkDigest.self, from: data),
               let json = try? JSONEncoder().encode(value) else { return nil }
         return String(decoding: json, as: UTF8.self)
     }
