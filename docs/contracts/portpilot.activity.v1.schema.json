@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PortPilot network activity summary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "scope", "sampleIntervalSeconds", "runs"],
+  "properties": {
+    "schema": { "const": "portpilot.activity.v1" },
+    "scope": { "const": "visible_mac_sockets" },
+    "sampleIntervalSeconds": { "const": 15 },
+    "runs": {
+      "type": "array",
+      "maxItems": 6,
+      "items": { "$ref": "#/$defs/run" }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["onlyInRun", "onlyInReference"],
+      "properties": {
+        "onlyInRun": { "$ref": "#/$defs/count" },
+        "onlyInReference": { "$ref": "#/$defs/count" }
+      }
+    }
+  },
+  "if": { "required": ["comparison"] },
+  "then": { "properties": { "runs": { "minItems": 2, "maxItems": 2 } } },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0, "maximum": 8192 },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId", "startedAt", "endedAt", "stopReason", "successfulSamples", "missedSamples",
+        "gaps", "processLabels", "portRelations", "peerRelations"
+      ],
+      "properties": {
+        "runId": { "type": "string", "format": "uuid" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" },
+        "stopReason": { "enum": ["stopped", "capacity"] },
+        "successfulSamples": { "type": "integer", "minimum": 1, "maximum": 2880 },
+        "missedSamples": { "type": "integer", "minimum": 0, "maximum": 2879 },
+        "gaps": { "type": "integer", "minimum": 0, "maximum": 2880 },
+        "processLabels": { "$ref": "#/$defs/count" },
+        "portRelations": { "$ref": "#/$defs/count" },
+        "peerRelations": { "$ref": "#/$defs/count" }
+      }
+    }
+  }
+}

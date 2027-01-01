@@ -1408,12 +1408,12 @@ public final class PortManager {
         // Retained bytes are only a partial observation until EOF is confirmed.
         try? pipe.fileHandleForReading.close()
 
-        let output = String(data: collected.data, encoding: .utf8) ?? ""
-        let outputTruncated = collected.wasTruncated || !reachedEOF || readFailed
+        let output = String(data: collected.data, encoding: .utf8)
+        let outputTruncated = collected.wasTruncated || !reachedEOF || readFailed || output == nil
 
         let status: Int32? = timedOut ? nil : process.terminationStatus
         return CommandOutput(
-            output: output,
+            output: output ?? "",
             exitStatus: status,
             timedOut: timedOut,
             outputTruncated: outputTruncated

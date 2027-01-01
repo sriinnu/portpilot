@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Monsoon",
+  "light": {
+    "window": "#ECF7FA",
+    "surface": "#FFFFFF",
+    "chrome": "#DDF0F3",
+    "accent": "#005C65",
+    "onAccent": "#FFFFFF"
+  },
+  "dark": {
+    "window": "#081C22",
+    "surface": "#102B33",
+    "chrome": "#0B2229",
+    "accent": "#7ED8FA",
+    "onAccent": "#06242D"
+  }
+}

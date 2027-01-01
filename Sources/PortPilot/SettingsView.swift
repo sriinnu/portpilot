@@ -54,9 +54,8 @@ struct SettingsView: View {
             settingsDetail(for: selection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(width: 780, height: 560)
+        .frame(minWidth: 780, minHeight: 560)
         .background(Theme.Surface.windowBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     @ViewBuilder
@@ -87,8 +86,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             // Branding header
             HStack(spacing: 8) {
-                PortPilotPlug().stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                    .font(.system(size: 16, weight: .medium))
+                PortPilotMark()
                     .foregroundColor(Theme.Liquid.headerIcon)
                     .frame(width: 28, height: 28)
                     .background(Circle().fill(Theme.Liquid.accentPurpleMuted))
@@ -136,7 +134,7 @@ struct SettingsView: View {
             maxHeight: .infinity,
             alignment: .topLeading
         )
-        .background(Theme.Surface.controlBackground)
+        .background(Theme.Surface.chromeTint)
     }
 }
 
@@ -153,6 +151,8 @@ private struct SettingsSidebarRow: View {
 
             Text(pane.rawValue)
                 .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                .lineLimit(1)
+                .help(pane.rawValue)
 
             Spacer(minLength: 0)
         }
@@ -194,7 +194,7 @@ private struct LiquidCard<Content: View>: View {
             if let footer = footer {
                 Text(footer)
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary.opacity(0.7))
+                    .foregroundStyle(.primary.opacity(0.75))
                     .lineSpacing(2)
             }
         }
@@ -254,71 +254,44 @@ struct AppearanceSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                // Appearance mode
-                LiquidCard(title: "Appearance", icon: "circle.lefthalf.filled", footer: appSettings.visualTheme.isDarkNative ? "This interface uses dark appearance. Your preference is retained for other interfaces." : "Choose between Light, Dark, or follow the System appearance.") {
-                    HStack(spacing: 16) {
-                        AppearancePreviewCard(isDark: false, isActive: !appSettings.visualTheme.isDarkNative && appSettings.appearanceMode == .system, label: "System")
-                            .onTapGesture { appSettings.appearanceMode = .system }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("Appearance: follow system")
-                        AppearancePreviewCard(isDark: false, isActive: !appSettings.visualTheme.isDarkNative && appSettings.appearanceMode == .light, label: "Light")
-                            .onTapGesture { appSettings.appearanceMode = .light }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("Appearance: light")
-                        AppearancePreviewCard(isDark: true, isActive: appSettings.visualTheme.isDarkNative || appSettings.appearanceMode == .dark, label: "Dark")
-                            .onTapGesture { appSettings.appearanceMode = .dark }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("Appearance: dark")
-                    }
-                    .disabled(appSettings.visualTheme.isDarkNative)
+                LiquidCard(title: "Color skin", icon: "swatchpalette",
+                           footer: "The skin colors the workspace, menu bar and PortPilot dialogs. Import JSON up to 16 KB.") {
+                    SkinControls(active: $appSettings.colorSkin, darkOnly: appSettings.visualTheme.isDarkNative)
                 }
 
-                // Skins — one tap applies the whole skin: palette, fonts,
-                // geometry. Fonts stay individually overridable below; the
-                // theme never fights a manual font choice made AFTER it.
-                LiquidCard(title: "Interface", icon: "paintpalette", footer: "Seven complete directions for the workspace and menu bar. Relay, Shell, and Orbit use dark appearance.") {
-                    // Adaptive grid — the theme count isn't fixed anymore
-                    // (the old prefix(3)/suffix(3) rows only knew how to
-                    // show exactly six).
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 10)], spacing: 10) {
+                LiquidCard(title: "Workspace layout", icon: "rectangle.split.2x1") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 12)], spacing: 12) {
                         ForEach(VisualTheme.allCases) { theme in
-                            Button {
-                                appSettings.visualTheme = theme
-                                applyRecommendedFonts()
-                            } label: {
-                                ThemePreviewCard(theme: theme, isActive: appSettings.visualTheme == theme)
+                            let selected = appSettings.visualTheme == theme
+                            Button { appSettings.visualTheme = theme } label: {
+                                ThemePreviewCard(theme: theme, skin: appSettings.colorSkin, isActive: selected)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Interface \(theme.rawValue)")
-                            .accessibilityValue(appSettings.visualTheme == theme ? "Selected" : "")
+                            .accessibilityLabel(theme.rawValue)
+                            .accessibilityHint(theme.subtitle)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
+                }
 
+                LiquidCard(title: "Light or dark", icon: "circle.lefthalf.filled") {
                     if appSettings.visualTheme.isDarkNative {
-                        HStack(spacing: 6) {
-                            Image(systemName: "moon.stars")
-                                .font(.system(size: 11))
-                                .foregroundColor(Theme.Status.warning)
-                            Text("\(appSettings.visualTheme.rawValue) uses its own Dark appearance.")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-                    }
-
-                    HStack {
-                        Button {
-                            applyRecommendedFonts()
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "textformat")
-                                Text("Re-apply \(appSettings.visualTheme.rawValue) fonts")
-                                    .font(.system(size: 11))
+                        Label("\(appSettings.visualTheme.rawValue) uses dark mode. Other layouts use your saved \(appSettings.appearanceMode.rawValue) setting.",
+                              systemImage: "moon.stars")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        HStack(spacing: 16) {
+                            ForEach(AppearanceMode.allCases) { mode in
+                                let selected = appSettings.appearanceMode == mode
+                                Button { appSettings.appearanceMode = mode } label: {
+                                    AppearancePreviewCard(mode: mode, skin: appSettings.colorSkin, isActive: selected)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Appearance \(mode.rawValue)")
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
-                        }
-                        if let message = fontApplyMessage {
-                            Text(message)
-                                .font(.system(size: 10))
-                                .foregroundColor(message.hasPrefix("Not") ? Theme.Status.warning : Theme.Status.connected)
                         }
                     }
                 }
@@ -327,16 +300,27 @@ struct AppearanceSettingsView: View {
                 LiquidCard(title: "Icon Pack", icon: "square.grid.2x2", footer: "Filled gives more weight. Minimal keeps it lighter.") {
                     HStack(spacing: 14) {
                         ForEach(IconPack.allCases) { pack in
-                            IconPackPreviewCard(iconPack: pack, isActive: appSettings.iconPack == pack)
-                                .onTapGesture { appSettings.iconPack = pack }
-                                .accessibilityAddTraits(.isButton)
-                                .accessibilityLabel("Icon pack \(pack.rawValue)")
+                            Button { appSettings.iconPack = pack } label: {
+                                IconPackPreviewCard(iconPack: pack, isActive: appSettings.iconPack == pack)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Icon pack \(pack.rawValue)")
+                            .accessibilityValue(appSettings.iconPack == pack ? "Selected" : "")
                         }
                     }
                 }
 
                 // Fonts
                 LiquidCard(title: "Fonts", icon: "textformat.size") {
+                    HStack {
+                        Button("Use \(appSettings.visualTheme.rawValue) fonts", action: applyRecommendedFonts)
+                        if let message = fontApplyMessage {
+                            Text(message)
+                                .font(.caption)
+                                .foregroundStyle(message.hasPrefix("Not") ? Theme.Status.warning : Theme.Status.connected)
+                        }
+                    }
+
                     Picker("UI Font", selection: $appSettings.selectedFont) {
                         ForEach(fontManager.availableFamilies, id: \.self) { family in
                             Text(family)
@@ -388,41 +372,29 @@ struct AppearanceSettingsView: View {
 
 // MARK: - Appearance Preview Card
 struct AppearancePreviewCard: View {
-    let isDark: Bool
+    let mode: AppearanceMode
+    let skin: InterfaceSkin?
     let isActive: Bool
-    var label: String = "Light"
 
     var body: some View {
         VStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isDark ? Color(white: 0.15) : Color(white: 0.95))
-                .frame(width: 100, height: 60)
-                .overlay(
-                    VStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(isDark ? Color(white: 0.25) : Color(white: 0.85))
-                            .frame(height: 10)
-                        HStack(spacing: 4) {
-                            Circle().fill(Theme.Status.connected).frame(width: 5, height: 5)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(isDark ? Color(white: 0.3) : Color(white: 0.8))
-                                .frame(height: 6)
+            ZStack {
+                if mode != .dark {
+                    SkinMiniature(colors: skin?.light).environment(\.colorScheme, .light)
+                }
+                if mode != .light {
+                    SkinMiniature(colors: skin?.dark).environment(\.colorScheme, .dark)
+                        .mask(alignment: .trailing) {
+                            Rectangle().frame(width: mode == .system ? 50 : 100)
                         }
-                        HStack(spacing: 4) {
-                            Circle().fill(Theme.Status.connected).frame(width: 5, height: 5)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(isDark ? Color(white: 0.3) : Color(white: 0.8))
-                                .frame(height: 6)
-                        }
-                    }
-                    .padding(6)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(isActive ? Color.accentColor : Color.clear, lineWidth: 2)
-                )
+                }
+            }
+            .frame(width: 100, height: 56)
+            .overlay(RoundedRectangle(cornerRadius: 7)
+                .stroke(isActive ? Theme.paletteAccent : .clear, lineWidth: 2))
+            .accessibilityHidden(true)
 
-            Text(label)
+            Text(mode.rawValue)
                 .font(.system(size: 11, weight: isActive ? .semibold : .regular))
                 .foregroundColor(isActive ? .primary : .secondary)
         }
@@ -431,65 +403,103 @@ struct AppearancePreviewCard: View {
 
 // MARK: - Theme Preview Card
 struct ThemePreviewCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     let theme: VisualTheme
+    let skin: InterfaceSkin?
     let isActive: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(theme.previewSurface)
-                .overlay {
-                    // Strata themes preview their own muted overlay — the
-                    // active theme's would paint every card the same sunset.
-                    if let strata = Theme.Surface.strataOverlay(for: theme.palette) {
-                        strata.clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 76)
-                .overlay(
-                    VStack(alignment: .leading, spacing: 6) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(accentColor)
-                            .frame(height: 10)
-                        HStack(spacing: 6) {
-                            Circle().fill(primaryColor).frame(width: 8, height: 8)
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(secondaryColor.opacity(0.85))
-                                .frame(height: 8)
-                        }
-                        HStack(spacing: 6) {
-                            Circle().fill(secondaryColor).frame(width: 8, height: 8)
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(primaryColor.opacity(0.85))
-                                .frame(height: 8)
-                        }
-                    }
-                    .padding(8)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(isActive ? accentColor : Color.primary.opacity(0.08), lineWidth: isActive ? 2 : 1)
-                )
+        let palette = ThemePalette.direction(theme, skin: skin)
+        let appearance = NSAppearance(named: theme.isDarkNative || colorScheme == .dark ? .darkAqua : .aqua)
+        let window = resolve(palette.window, for: appearance)
+        let surface = resolve(palette.surface, for: appearance)
+        let chrome = resolve(palette.chrome, for: appearance)
+        let accent = resolve(palette.accent, for: appearance)
 
-            VStack(spacing: 2) {
-                Text("\(theme.number) / \(theme.rawValue)")
-                    .font(.system(size: 11, weight: isActive ? .semibold : .regular))
-                    .foregroundColor(isActive ? .primary : .secondary)
-                Text(theme.subtitle)
-                    .font(.system(size: 9))
-                    .foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 0) {
+                HStack(spacing: 3) {
+                    ForEach(0..<3) { _ in Circle().fill(accent.opacity(0.55)).frame(width: 4, height: 4) }
+                    Spacer()
+                    Capsule().fill(accent.opacity(0.7)).frame(width: 19, height: 3)
+                }.padding(7).background(chrome)
+
+                HStack(spacing: 0) {
+                    if theme == .instrument || theme == .focus || theme == .orbit {
+                        VStack(alignment: .leading, spacing: 5) {
+                            ForEach(0..<4) { row in
+                                Capsule().fill(accent.opacity(row == 0 ? 1 : 0.26)).frame(height: 3)
+                            }
+                        }
+                        .padding(6)
+                        .frame(width: theme == .instrument ? 36 : 20)
+                        .frame(maxHeight: .infinity)
+                        .background(chrome)
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        if theme != .instrument && theme != .focus && theme != .orbit {
+                            HStack(spacing: 4) {
+                                ForEach(0..<4) { tab in
+                                    Capsule().fill(accent.opacity(tab == 0 ? 1 : 0.24)).frame(width: 13, height: 3)
+                                }
+                            }.padding(.bottom, 2)
+                        }
+
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: theme.radius / 2).fill(surface).overlay {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Capsule().fill(accent).frame(width: 21, height: 3)
+                                    Capsule().fill(accent.opacity(0.26)).frame(width: 31, height: 3)
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
+                            }
+                            if theme == .fieldwork || theme == .focus || theme == .play {
+                                RoundedRectangle(cornerRadius: theme.radius / 2).fill(surface).frame(width: 28)
+                            }
+                        }
+
+                        if theme == .shell {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.right").font(.system(size: 6, weight: .semibold))
+                                Capsule().frame(width: 21, height: 2)
+                                Spacer()
+                            }.foregroundStyle(accent)
+                        }
+                    }.padding(7)
+                }.background(window)
             }
+            .frame(height: 76)
+            .clipShape(RoundedRectangle(cornerRadius: 7))
+            .accessibilityHidden(true)
+
+            HStack {
+                Text(theme.rawValue).font(.callout.weight(.semibold))
+                Spacer()
+                if isActive {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Theme.paletteAccent)
+                        .accessibilityHidden(true)
+                }
+            }
+            Text(theme.subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Surface.controlBackground, in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(isActive ? Theme.paletteAccent : Color.primary.opacity(0.13), lineWidth: isActive ? 2 : 1)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 
-    // Preview colors derive live from the theme's real palette — the old
-    // four hardcoded switches here could (and did) drift from what the app
-    // actually renders. Only the surface tone is curated (real surfaces are
-    // computed blends, not palette entries).
-    private var accentColor: Color { theme.palette.accent.color }
-    private var primaryColor: Color { theme.palette.connected.color }
-    private var secondaryColor: Color { theme.palette.ssh.color }
+    private func resolve(_ color: ThemeColorPair?, for appearance: NSAppearance?) -> Color {
+        guard let color else { return Color(nsColor: .windowBackgroundColor) }
+        return Color(nsColor: appearance.map { color.resolved(for: $0) } ?? color.light)
+    }
 }
 
 // MARK: - Icon Pack Preview Card
@@ -504,7 +514,7 @@ struct IconPackPreviewCard: View {
                 .frame(width: 132, height: 76)
                 .overlay(
                     HStack(spacing: 12) {
-                        PortPilotPlug().stroke(lineWidth: 1.5).frame(width: 19, height: 19)
+                        PortPilotMark().frame(width: 19, height: 19)
                         Image(systemName: symbol("cylinder.fill", "cylinder"))
                         Image(systemName: symbol("shippingbox.fill", "shippingbox"))
                     }
@@ -517,7 +527,7 @@ struct IconPackPreviewCard: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(isActive ? Theme.Action.treeView : Color.primary.opacity(0.08), lineWidth: isActive ? 2 : 1)
+                        .stroke(isActive ? Theme.paletteAccent : Color.primary.opacity(0.08), lineWidth: isActive ? 2 : 1)
                 )
 
             Text(iconPack.rawValue)
@@ -609,9 +619,9 @@ struct MenuBarSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                LiquidCard(title: "Visibility", icon: "menubar.rectangle", footer: appSettings.showDockIcon || appSettings.showMenuBarIcon ? "The app stays running in the background when menu bar icon is shown." : nil) {
+                LiquidCard(title: "Visibility", icon: "menubar.rectangle", footer: "Closing the Hub keeps PortPilot running. Reopen it from the Dock or the menu bar.") {
                     Toggle("Show menu bar icon", isOn: $appSettings.showMenuBarIcon).font(.system(size: 13))
-                    Toggle("Show dock icon", isOn: $appSettings.showDockIcon).font(.system(size: 13))
+                    Toggle("Show Dock icon", isOn: $appSettings.showDockIcon).font(.system(size: 13))
 
                     Toggle("Launch at login", isOn: $appSettings.launchAtLogin)
                         .font(.system(size: 13))
@@ -1020,7 +1030,7 @@ struct CustomProgramsSettingsView: View {
         .task(id: appSettings.customPrograms.map(\.id).map(\.uuidString).joined(separator: ",")) {
             refreshRunningCounts()
         }
-        .sheet(item: $editingProgram) { program in
+        .themedSheet(item: $editingProgram) { program in
             CustomProgramEditorView(
                 program: program,
                 isNew: isAddingNew,
@@ -1195,8 +1205,8 @@ struct AboutSettingsView: View {
             Spacer()
 
             // App icon
-            PortPilotPlug().stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                .font(.system(size: 56, weight: .light))
+            PortPilotMark()
+                .padding(12)
                 .foregroundStyle(
                     LinearGradient(
                         colors: [Theme.Liquid.accentPurple, Theme.Section.kubernetes],
@@ -1236,31 +1246,18 @@ struct AboutSettingsView: View {
             }
             .padding(.top, 4)
 
-            // Sponsor button
-            Button {
-                if let url = URL(string: "https://github.com/sponsors/sriinnu") {
-                    NSWorkspace.shared.open(url)
+            HStack(spacing: 12) {
+                Link(destination: PortPilotCommunity.project) {
+                    Label("Star on GitHub", systemImage: "star")
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 12))
-                    Text("Sponsor PortPilot")
-                        .font(.system(size: 13, weight: .medium))
+                .help("Open the PortPilot repository and choose Star on GitHub")
+                Link(destination: PortPilotCommunity.sponsor) {
+                    Label("Sponsor PortPilot", systemImage: "heart.fill")
                 }
-                .foregroundColor(.white)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-                .background(
-                    Capsule()
-                        .fill(LinearGradient(
-                            colors: [Theme.Action.sponsors, Theme.Action.sponsors.opacity(0.8)],
-                            startPoint: .leading, endPoint: .trailing
-                        ))
-                )
+                .foregroundStyle(Theme.Action.sponsors)
+                .help("Open GitHub Sponsors for sriinnu")
             }
-            .buttonStyle(.plain)
-            .onHover { h in if h { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() } }
+            .buttonStyle(.bordered)
             .padding(.top, 4)
 
             Text(copyrightText)

@@ -18,10 +18,28 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Test signed-release policy with mocked effects
         run: node --test scripts/release_scripts.test.cjs
+
+      - name: Test network extension signing with synthetic profiles
+        run: python3 -B scripts/test_network_filter_signing.py
+
+      - name: Test loopback acceptance timing with a simulated clock
+        run: python3 -B scripts/test_filter_loopback.py
+
+      - name: Compile combined app and network provider without signing
+        run: ruby scripts/check_network_sources.rb
+
+      - name: Check native menu bar refresh
+        run: |
+          if [[ "$(stat -f %u /dev/console)" == "$(id -u)" ]]; then
+            python3 -B scripts/test_menubar_refresh.py
+          else
+            echo "::notice::No interactive session. Compiling the native fixture only."
+            python3 -B scripts/test_menubar_refresh.py --compile-only
+          fi
 
       - name: Run tests
         run: swift test
@@ -48,24 +66,22 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent .build/xcode/Release/PortPilot.app artifacts/PortPilot-macOS-app-internal-unsigned.zip
 
       - name: Upload internal macOS validation artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: portpilot-macos-internal-unsigned
           path: artifacts/*
 
   build-linux:
-    runs-on: ubuntu-latest
+    # The pinned setup action cannot install Swift 6.1 on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Setup Swift
         uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a  # v2.4.0
         with:
-          # 5.9 has no Ubuntu 24.04 build (ubuntu-latest is 24.04) — the
-          # setup action 404s resolving it. 6.1 is the oldest line with
-          # full 24.04 support and matches the macOS job's toolchain
-          # generation; the package is tools-5.9 and builds in v5 mode.
+          # Keep the 6.1 toolchain in Swift 5 language mode on Ubuntu 24.04.
           swift-version: "6.1"
 
       - name: Run tests
@@ -81,7 +97,7 @@ jobs:
           cp .build/release/portpilot-tui artifacts/portpilot-linux-tui
 
       - name: Upload internal Linux validation artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: portpilot-linux-internal-unsigned
           path: artifacts/*

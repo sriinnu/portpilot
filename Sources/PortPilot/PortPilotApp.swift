@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// Pure AppKit entry point — no SwiftUI App/Scene, so zero Dock icon
+// AppKit owns the window lifecycle and applies the saved Dock preference at launch.
 @main
 enum PortPilotLauncher {
     static func main() {
@@ -9,7 +9,7 @@ enum PortPilotLauncher {
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
-        app.run()
+        withExtendedLifetime(delegate) { app.run() }
     }
 }
 
@@ -41,18 +41,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        // Ensure no Dock icon
-        NSApp.setActivationPolicy(.accessory)
-
         // Apply settings
         AppSettings.shared.applyAllOnLaunch()
         sharedViewModel.forceKill = AppSettings.shared.defaultForceKill
 
-        // Create menu bar
-        menuBarController = MenuBarController(
-            portViewModel: sharedViewModel,
-            notificationManager: NotificationManager.shared
-        )
+        if AppSettings.shared.showMenuBarIcon {
+            menuBarController = MenuBarController(
+                portViewModel: sharedViewModel,
+                notificationManager: NotificationManager.shared
+            )
+        }
 
         // Listen for requests
         NotificationCenter.default.addObserver(
@@ -73,12 +71,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         setupAutoRefreshTimer()
+
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let login = event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
+        let service = event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsServiceItem)) != nil
+        if Self.showOverviewAtLaunch(login: login, service: service) {
+            openMainWindow(destination: .overview)
+        }
+    }
+
+    static func showOverviewAtLaunch(login: Bool, service: Bool) -> Bool {
+        !login && !service
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openMainWindow(destination: .overview)
+        return false
     }
 
     // MARK: - Main Window
 
     @objc private func handleOpenMainWindow(_ notification: Notification) {
-        openMainWindow(destination: notification.object as? MainTab)
+        openMainWindow(destination: notification.object as? MainTab ?? .overview)
     }
 
     @objc private func handleOpenSecurityCenter() {
@@ -99,14 +113,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(sharedViewModel)
             .frame(minWidth: 900, minHeight: 650)
 
-        let window = NSWindow(
+        let window = PortPilotWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
         window.title = "PortPilot"
-        window.contentView = NSHostingView(rootView: contentView)
+        window.refreshTheme()
+        window.contentView = NSHostingView(rootView: contentView.portPilotSurface())
         window.center()
         window.setFrameAutosaveName("PortPilotMainWindow")
         window.isReleasedWhenClosed = false
@@ -128,7 +143,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsView = SettingsView()
             .environmentObject(sharedViewModel)
 
-        let window = NSWindow(
+        let window = PortPilotWindow(
             contentRect: NSRect(x: 0, y: 0, width: 780, height: 560),
             styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
@@ -138,7 +153,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.setContentSize(NSSize(width: 780, height: 560))
         window.contentMinSize = NSSize(width: 780, height: 560)
         window.toolbarStyle = .preference
-        window.contentView = NSHostingView(rootView: settingsView)
+        window.refreshTheme()
+        window.contentView = NSHostingView(rootView: settingsView.portPilotSurface())
         window.center()
         window.setFrameAutosaveName("PortPilotSettingsWindow")
         window.isReleasedWhenClosed = false

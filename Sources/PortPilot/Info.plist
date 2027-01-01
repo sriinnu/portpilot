@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSSystemExtensionUsageDescription</key>
+	<string>Apply your temporary rules to new outbound connections from selected processes.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconFile</key>
@@ -32,6 +34,10 @@
 	<string></string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Show your approximate location on the Connections map when you choose Show This Mac.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Show your approximate location on the Connections map when you choose Show This Mac.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<true/>
 	<key>NSSupportsSuddenTermination</key>

@@ -14,6 +14,12 @@ struct LogEntry: Identifiable, Equatable {
     /// killed, paused, resumed, guard) so the timeline renders from data
     /// instead of parsing message strings. nil for generic chatter.
     var event: LogEvent? = nil
+    // Keep listener observations separate from HTTP data. TCP and UDP can share a number.
+    struct Listener: Equatable {
+        let transport: String
+        let pid: Int
+    }
+    var listener: Listener? = nil
 
     enum LogLevel: String {
         case info
@@ -80,8 +86,10 @@ final class ActivityLogStore: ObservableObject {
 
     private let maxEntries = 500
 
-    func add(source: String, message: String, level: LogEntry.LogLevel, port: Int? = nil, event: LogEntry.LogEvent? = nil) {
-        entries.append(LogEntry(timestamp: Date(), source: source, message: message, level: level, portNumber: port, event: event))
+    func add(source: String, message: String, level: LogEntry.LogLevel, port: Int? = nil,
+             event: LogEntry.LogEvent? = nil, listener: LogEntry.Listener? = nil) {
+        entries.append(LogEntry(timestamp: Date(), source: source, message: message, level: level,
+                                portNumber: port, event: event, listener: listener))
         if entries.count > maxEntries {
             entries.removeFirst(entries.count - maxEntries)
         }

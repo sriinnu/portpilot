@@ -186,6 +186,7 @@ class PortViewModel: ObservableObject {
 
     // Logs — owned by the activity store; `logs` forwards for existing call sites.
     let activityLog = ActivityLogStore()
+    let activityRuns = ActivityRunStore()
     var logs: [LogEntry] { activityLog.entries }
 
     // Proxy sessions
@@ -231,6 +232,26 @@ class PortViewModel: ObservableObject {
         case udp = "UDP"
         case unix = "Unix"
         case all = "All"
+    }
+
+    struct ListenerCriteria {
+        let search: String
+        let transport: ProtocolFilter
+
+        func matches(_ port: PortProcess) -> Bool {
+            guard transport == .all || port.protocolName.caseInsensitiveCompare(transport.rawValue) == .orderedSame else { return false }
+            guard !search.isEmpty else { return true }
+            return "\(port.command) \(port.port) \(port.pid) \(port.user) \(port.protocolName)".localizedCaseInsensitiveContains(search)
+        }
+    }
+
+    /// The menu lists the current scan, without the main window's category and source filters.
+    func showMenuListeners(_ criteria: ListenerCriteria) {
+        selectedCategory = .all
+        selectedSourceFilter = .all
+        hideSystemProcesses = false
+        selectedProtocol = criteria.transport
+        searchText = criteria.search
     }
 
     private var cancellables: Set<AnyCancellable> = []
@@ -419,6 +440,7 @@ class PortViewModel: ObservableObject {
                 guard latestRefreshID == refreshID else { return }
 
                 dockerInfoCache.removeAll()
+                dockerSnapshot = refreshID
                 parentProcessNameCache = snapshot.parentProcessNames
                 allPortsCache = snapshot.processes.sorted {
                     // I keep network ports ahead of sockets so the main list stays stable.
@@ -488,7 +510,8 @@ class PortViewModel: ObservableObject {
                     message: "\(process.command) bound :\(process.port)",
                     level: .success,
                     port: process.port,
-                    event: .bound
+                    event: .bound,
+                    listener: .init(transport: process.protocolName, pid: process.pid)
                 )
             }
         }
@@ -499,7 +522,8 @@ class PortViewModel: ObservableObject {
                     message: "\(process.command) released :\(process.port)",
                     level: .info,
                     port: process.port,
-                    event: .freed
+                    event: .freed,
+                    listener: .init(transport: process.protocolName, pid: process.pid)
                 )
             }
         }
@@ -692,9 +716,8 @@ class PortViewModel: ObservableObject {
             result = result.filter { !ProcessClassifier.shared.isSystemProcess(pid: $0.pid) }
         }
 
-        if selectedProtocol != .all {
-            result = result.filter { $0.protocolName.lowercased() == selectedProtocol.rawValue.lowercased() }
-        }
+        let criteria = ListenerCriteria(search: searchText, transport: selectedProtocol)
+        result = result.filter(criteria.matches)
 
         if selectedSourceFilter != .all {
             result = result.filter { matchesSourceFilter(selectedSourceFilter, for: $0) }
@@ -712,16 +735,6 @@ class PortViewModel: ObservableObject {
             default: targetCategory = .custom
             }
             result = result.filter { categorizePort($0) == targetCategory }
-        }
-
-        if !searchText.isEmpty {
-            let searchLower = searchText.lowercased()
-            result = result.filter {
-                $0.command.lowercased().contains(searchLower) ||
-                $0.user.lowercased().contains(searchLower) ||
-                String($0.port).contains(searchLower) ||
-                $0.protocolName.lowercased().contains(searchLower)
-            }
         }
 
         filteredPorts = result
@@ -980,8 +993,9 @@ class PortViewModel: ObservableObject {
 
     // MARK: - Log Management
 
-    func addLog(source: String, message: String, level: LogEntry.LogLevel, port: Int? = nil, event: LogEntry.LogEvent? = nil) {
-        activityLog.add(source: source, message: message, level: level, port: port, event: event)
+    func addLog(source: String, message: String, level: LogEntry.LogLevel, port: Int? = nil,
+                event: LogEntry.LogEvent? = nil, listener: LogEntry.Listener? = nil) {
+        activityLog.add(source: source, message: message, level: level, port: port, event: event, listener: listener)
     }
 
     func logsForPort(_ port: Int) -> [LogEntry] {
@@ -1042,41 +1056,25 @@ class PortViewModel: ObservableObject {
         "docker", "dockerd", "containerd", "docker-compose",
         "com.docker.hyperkit", "com.docker.vpnkit", "docker-proxy"
     ]
-    // Docker info cache to avoid blocking calls during rendering
-    // Keyed by PID since a Docker container/process may expose multiple ports
-    private var dockerInfoCache: [Int: DockerInfo?] = [:]
-    /// PIDs with a docker lookup already in flight, so body re-evaluations
-    /// don't fan out one `docker ps` per render.
-    private var dockerLookupsInFlight: Set<Int> = []
+    private var dockerInfoCache: [DockerListener: DockerInfo?] = [:]
+    private var dockerLookupsInFlight: Set<DockerListener> = []
+    private var dockerSnapshot = UUID()
 
-    /// Returns cached Docker container info. Never blocks - returns nil if not cached yet.
+    /// Cache per listener and process incarnation, including confirmed no-match results.
     func dockerInfo(for port: PortProcess) -> DockerInfo? {
-        let command = port.command.lowercased()
+        guard isDockerContainer(for: port), let listener = DockerListener(port) else { return nil }
+        if let cached = dockerInfoCache[listener] { return cached }
+        guard dockerLookupsInFlight.insert(listener).inserted else { return nil }
 
-        let isDockerRelated = Self.dockerProcessNames.contains(command) ||
-                            command.contains("docker") ||
-                            command.contains("containerd")
-
-        guard isDockerRelated else { return nil }
-
-        // Return cached value if available (keyed by PID for correctness)
-        if let cached = dockerInfoCache[port.pid] {
-            return cached
-        }
-        guard !dockerLookupsInFlight.contains(port.pid) else { return nil }
-        dockerLookupsInFlight.insert(port.pid)
-
-        // Fetch asynchronously - don't block the main thread
-        let portNum = port.port
-        let pid = port.pid
-        Task.detached(priority: .utility) { [weak self] in
-            let containerInfo = PortManager.getContainerInfo(forPort: portNum)
-            await MainActor.run {
-                guard let self = self else { return }
-                self.dockerLookupsInFlight.remove(pid)
-                self.dockerInfoCache[pid] = containerInfo
-                self.objectWillChange.send()
-            }
+        let snapshot = dockerSnapshot
+        let query = Task.detached(priority: .utility) { listener.currentContainer() }
+        Task { [weak self] in
+            let info = await query.value
+            guard let self else { return }
+            self.dockerLookupsInFlight.remove(listener)
+            guard self.dockerSnapshot == snapshot else { return }
+            self.dockerInfoCache.updateValue(info, forKey: listener)
+            self.objectWillChange.send()
         }
         return nil
     }
@@ -1089,33 +1087,26 @@ class PortViewModel: ObservableObject {
                command.contains("containerd")
     }
 
-    /// Stop a Docker container off the main thread, then refresh so the UI
-    /// reflects the new container state instead of a stale cache entry.
-    func stopContainer(_ containerId: String) {
-        let task = Task.detached(priority: .userInitiated) {
-            PortManager.dockerRunQuiet(["stop", containerId], timeout: 30)
+    func controlContainer(_ action: DockerListener.Action, id: String, for port: PortProcess) {
+        guard let listener = DockerListener(port) else {
+            raiseError("Listener identity unavailable. Refresh ports and try again.")
+            return
         }
+        let task = Task.detached(priority: .userInitiated) { listener.control(action, expectedID: id) }
         Task {
-            let ok = await task.value
-            if !ok {
-                raiseError("Failed to stop container \(containerId.prefix(12)) — is Docker running?")
+            let result = await task.value
+            let message: String
+            switch result {
+            case .succeeded:
+                let verb = action == .stop ? "Stopped" : "Restarted"
+                message = "\(verb) container \(id.prefix(12))"
+            case .unverified:
+                message = "Couldn’t confirm the Docker mapping for port \(port.port). No command sent."
+            case .failed:
+                message = "Docker didn’t confirm the \(action.rawValue) for container \(id.prefix(12))."
             }
-            addLog(source: "docker", message: ok ? "Stopped container \(containerId.prefix(12))" : "Failed to stop container \(containerId.prefix(12))", level: ok ? .info : .error)
-            refreshPorts()
-        }
-    }
-
-    /// Restart a Docker container off the main thread, then refresh.
-    func restartContainer(_ containerId: String) {
-        let task = Task.detached(priority: .userInitiated) {
-            PortManager.dockerRunQuiet(["restart", containerId], timeout: 60)
-        }
-        Task {
-            let ok = await task.value
-            if !ok {
-                raiseError("Failed to restart container \(containerId.prefix(12)) — is Docker running?")
-            }
-            addLog(source: "docker", message: ok ? "Restarted container \(containerId.prefix(12))" : "Failed to restart container \(containerId.prefix(12))", level: ok ? .info : .error)
+            if result != .succeeded { raiseError(message) }
+            addLog(source: "docker", message: message, level: result == .succeeded ? .info : .error)
             refreshPorts()
         }
     }
@@ -1156,14 +1147,17 @@ class PortViewModel: ObservableObject {
         listenPort: Int,
         targetHost: String,
         targetPort: Int,
-        accessPolicy: ProxyAccessPolicy = .loopback
+        accessPolicy: ProxyAccessPolicy = .loopback,
+        inspection: HTTPInspectionMode = .off, transport: InspectionTransport = .plain,
+        targetCertificate: LocalServiceCertificate? = nil
     ) {
         do {
             let session = try TCPProxyManager.shared.startProxy(
                 listenPort: listenPort,
                 targetHost: targetHost,
                 targetPort: targetPort,
-                accessPolicy: accessPolicy
+                accessPolicy: accessPolicy,
+                inspection: inspection, transport: transport, targetCertificate: targetCertificate
             )
             proxySessions.append(session)
             addLog(source: "proxy", message: "Starting proxy :\(listenPort) → \(targetHost):\(targetPort) [\(accessPolicy.displayName)]", level: .info, port: listenPort)
@@ -1204,6 +1198,7 @@ class PortViewModel: ObservableObject {
         }
         TCPProxyManager.shared.onError = { [weak self] _, error in
             DispatchQueue.main.async {
+                self?.raiseError(error)
                 self?.addLog(source: "proxy", message: error, level: .error)
             }
         }

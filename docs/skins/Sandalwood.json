@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Sandalwood",
+  "light": {
+    "window": "#FFF8EA",
+    "surface": "#FFFEFA",
+    "chrome": "#F8ECD3",
+    "accent": "#823917",
+    "onAccent": "#FFFFFF"
+  },
+  "dark": {
+    "window": "#21170F",
+    "surface": "#33241C",
+    "chrome": "#2B1D13",
+    "accent": "#F8C47A",
+    "onAccent": "#2C1609"
+  }
+}

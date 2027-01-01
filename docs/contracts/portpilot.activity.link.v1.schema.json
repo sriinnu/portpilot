@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PortPilot activity for one manually linked run",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "association", "context", "report"],
+  "properties": {
+    "schema": { "const": "portpilot.activity.link.v1" },
+    "association": { "const": "user_supplied" },
+    "context": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "lakshmanaRekha": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sessionId"],
+          "properties": {
+            "sessionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
+              "not": { "const": "00000000-0000-0000-0000-000000000000" }
+            }
+          }
+        },
+        "chitragupta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["taskId", "laneId"],
+          "properties": {
+            "taskId": { "$ref": "#/$defs/id" },
+            "laneId": { "$ref": "#/$defs/id" }
+          }
+        }
+      }
+    },
+    "report": {
+      "$ref": "portpilot.activity.v1.schema.json",
+      "properties": { "runs": { "minItems": 1, "maxItems": 1 } },
+      "not": { "required": ["comparison"] }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+      "not": { "pattern": "[^A-Za-z0-9_.:-]" }
+    }
+  }
+}

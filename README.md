@@ -1,19 +1,47 @@
-<p align="left"><img src="assets/brand/portpilot-wordmark.svg" width="480" alt="P/ PortPilot"></p>
+# <img src="assets/brand/portpilot-app-icon.png" width="104" height="104" align="middle" alt=""> PortPilot
 
-# P/ PortPilot
+Find the process holding a port, see who connected to it, and compare what
+changed between two runs. Use the macOS menu bar app, the `portpilot` CLI
+or the `portpilot-tui` terminal interface.
 
-PortPilot inspects what is running on the machine: listening TCP/UDP ports, Unix-socket daemons, established connections, and cronjobs. It ships as a macOS menu bar app (`PortPilot.app`), a CLI (`portpilot`), and a terminal UI (`portpilot-tui`), with selected Linux/WSL paths and planned/partial native Windows support. It classifies processes by executable path, kills or pauses processes by port, guards ports against squatters, tracks port lifecycle events on a timeline, and runs a local TCP proxy.
+[☆ Star on GitHub](https://github.com/sriinnu/portpilot) · [♥ Sponsor PortPilot](https://github.com/sponsors/sriinnu)
 
-Related docs: [ARCHITECTURE.md](ARCHITECTURE.md) (source tree, tech stack),
-[CHANGELOG.md](CHANGELOG.md) (release history), and the wiki-ready
-[Security measures](docs/wiki/Security-Measures.md) page.
+[Install](#installation) · [CLI reference](#cli-reference) · [Platform support](#platform-support) · [Security](docs/wiki/Security-Measures.md) · [Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
+
+To check a busy development port without interrupting the service, run
+
+```sh
+portpilot list --start 3000 --end 3000
+portpilot pid 3000
+```
+
+In the app, select a listener to inspect its owner and connections. Pausing
+or stopping the process affects **all** its ports. To control traffic through
+one local proxy, select that listener in **Network** instead.
+
+## Network tools in this source tree
+
+| What you want to do | Where to start | What it covers |
+| --- | --- | --- |
+| Inspect a request and its response | [Quick Proxy](docs/HTTP_INSPECTION.md#quick-proxy) | Supported HTTP/1 traffic routed through the inspector. Body capture is opt-in. |
+| Give two agents different routes | [New agent route](docs/NETWORK_CONTROLS.md#route-two-agents) | Proxy-aware clients using your local HTTP CONNECT or SOCKS5 gateways. |
+| Block a hostname or make a temporary exception | [Site firewall](docs/NETWORK_CONTROLS.md#block-a-site) | New tunnels on the selected agent route. Direct connections bypass it. |
+| Compare two tasks | [Activity runs](docs/ACTIVITY_RUNS.md) | Sampled sockets across the Mac. Other apps can affect the comparison. |
+
+**Optional macOS filter.** Process and account rules for new outbound
+sockets require a [separately provisioned build](docs/NETWORK_CONTROLS.md#developer-id-test-build)
+and macOS approval. The standard app build omits the extension. Hostname
+rules depend on the name macOS supplies. The filter cannot read encrypted
+HTTPS payloads. The alert list only flags observations. To verify a filter
+on an isolated Mac, follow the [loopback checks](docs/NETWORK_CONTROLS.md#operator-assisted-loopback-checks).
 
 ## Seven interfaces. One local utility.
 
-Choose an interface in **Settings → Appearance → Interface**, or from the
-workspace/menu-bar interface picker. It changes the native layout, palette,
-typography, and matching popover. The old palette choices have been retired;
-saved selections migrate without resetting other preferences.
+Choose a layout in **Settings → Appearance → Workspace layout** or from the
+workspace layout picker. Each layout has its own default colors and menu-bar
+panel. You can apply its recommended fonts from **Fonts** or keep your current
+choices. Pick a [color skin](#themes-and-json-skins-on-macos) to keep the same
+colors across layouts.
 
 | Direction | Workspace |
 | --- | --- |
@@ -37,11 +65,52 @@ Shell accepts `help`, `ports` / `ls`, `find <text>`, `inspect <port>`, `refresh`
 shell. Process signals, proxies, and cron execution stay in their existing
 deliberate controls. An ambiguous port requires selecting the exact process.
 
-**P/** is the wordmark; the plug is the app and menu-bar mark. Vector sources
-live in [assets/brand](assets/brand), with a reproducible local icon generator:
-`swift scripts/generate_brand.swift`. The
+The [Padma app icon](assets/brand/portpilot-padma.png) shows four ports
+connected to a hub and one path through a firewall. The menu bar and the
+smallest icons use a simplified lotus with three connected ports.
+Run `swift scripts/generate_brand.swift` from the repository root on macOS
+to rebuild the icons and [README artwork](assets/brand). The
 [interactive design studies](docs/design/2026-10-ui-directions/index.html)
-remain synthetic references; they do not monitor or control the OS.
+use sample data and never control the OS.
+
+### Themes and JSON skins on macOS
+
+Open **Settings → Appearance → Color skin** and select a thumbnail. Compare light and
+dark colors side by side, then press Return to apply or Escape to cancel.
+[**Astra**](docs/skins/Astra.json) uses an indigo accent on cool light surfaces and a cyan accent on
+midnight-blue dark surfaces.
+A skin overrides the colors of the current interface and stays in use when
+you switch layouts. Applying a skin keeps your fonts, icon pack, layout and
+appearance preference. The colors cover the main and Settings windows, title bars,
+toolbars, sidebars, menu-bar panel, tables and app sheets. macOS draws native
+alerts, file pickers, menu items and standard control details.
+**Use layout colors** brings back the layout’s original palette.
+
+<img src="docs/skins/Previews.png" alt="Light and dark previews of Padma, Monsoon, Sandalwood and Amethyst" width="510">
+
+| Editable JSON | Light accent | Dark accent |
+| --- | --- | --- |
+| [Padma](docs/skins/Padma.json) | Indigo | Mint |
+| [Monsoon](docs/skins/Monsoon.json) | Teal | Sky blue |
+| [Sandalwood](docs/skins/Sandalwood.json) | Chestnut | Amber |
+| [Amethyst](docs/skins/Amethyst.json) | Plum | Pink |
+
+To make a skin, use **Export Padma…** or **Export skin…**, edit the JSON in
+a text editor, then choose **Import JSON…**. PortPilot keeps one active copy
+in local preferences. Export it before replacing it if you want to keep it.
+Edits to the file take effect when you import and apply it again.
+
+- Use a regular JSON file up to 16 KiB with `version` set to `1`, a single-line
+  `name` (1–40 characters, up to 256 UTF-8 bytes), and both `light` and `dark`.
+- Each mode takes exactly five `#RRGGBB` colors. `window` fills the workspace,
+  `surface` fills panels, `chrome` colors bars, `accent` highlights controls
+  and `onAccent` colors text on solid accents.
+- Keep the accent at least 4.5:1 against all three backgrounds and against
+  `onAccent`. Each background needs at least 7:1 against black in light mode
+  or white in dark mode. These checks cover the supplied colors. System controls,
+  warning colors and translucent overlays can render differently.
+- The importer rejects unsupported fields and leaves your current skin in place
+  if validation fails. If saved data is unreadable, launch uses interface colors.
 
 ## Direct controls and packet summaries
 
@@ -65,6 +134,145 @@ they are not sent to the app as raw data or saved. Endpoint metadata remains
 private session memory. No automatic start, privileged helper, or elevated
 runtime is provided. If the current user cannot access capture devices, the
 feature reports that limitation. This capability is macOS-app-only.
+
+### Inspect local HTTP and HTTPS (source build)
+
+Click **Requests** beside a TCP listener or choose **View requests** from
+its menu. For an [opted-in Node development server](docs/HTTP_INSPECTION.md#direct-server-inspection),
+PortPilot reads incoming requests from the process after TLS. Clients keep
+their normal address and certificate trust. The bundled helper needs a
+one-time change to the server. Use test data because other processes running
+in your Mac account can also read that server's development feed.
+
+The same action can open an existing Quick Proxy route for that port.
+Selecting a PID alone cannot reveal an arbitrary app's HTTPS content or
+recover older requests.
+
+#### Quick Proxy
+
+Quick Proxy includes a native HTTP/1 inspector. It can also act as the HTTPS
+endpoint for an explicitly configured development client. No companion app,
+system proxy change or system certificate installation is required.
+
+1. Select the TCP listener for a development service you control, for example
+   an HTTP server listening on IPv4 loopback port 3000.
+2. Open **Overview → Quick Proxy → Inspect HTTP**, enter a different unused
+   listen port such as 9001 and choose the client and service protocols.
+   **Summary** hides paths. **Full details** records URLs, headers and bodies
+   in memory. Use synthetic data because these can contain secrets.
+   Choose **Start inspection**.
+3. When the listener is ready, point your test client at the displayed address,
+   for example `http://127.0.0.1:9001`. For HTTPS, save the public certificate
+   and give it to the client for this session using the displayed curl example.
+   PortPilot forwards the original HTTP bytes, including Host. Direct
+   connections to port 3000 bypass it.
+4. Open **Requests → Details** to compare headers, text, JSON or hex side by
+   side. Choose a connection ID to follow one connection. If PortPilot observed a new
+   TCP listener during inspection, the inspector compares response times and
+   errors on both sides of that observation when both have samples.
+5. Point your client back at the original service before choosing **Stop
+   inspection**. Closing the sheet leaves forwarding running. Stop drops the
+   session history and closes its connections.
+
+Each inspection keeps 200 summaries, at most 1 MiB per body and 16 MiB of
+bodies in total. Unreported TLS traffic, HTTP/2 and upgraded traffic stay opaque. See
+[HTTP inspection](docs/HTTP_INSPECTION.md) for limitations and the native roadmap.
+
+### Network controls
+
+Open PortPilot from Applications to see **Overview**. Login launches
+stay in the menu bar. Click the menu bar icon and choose **Overview**
+to bring the dashboard back.
+
+**Countries** uses a [bundled offline country database](docs/NETWORK_CONTROLS.md#map-remote-endpoints)
+from [DB-IP](https://db-ip.com). Select a marker or group for the remote IP and port, local socket,
+app and PID. Zoom with a pinch or **+** and **−**, then drag to pan.
+Choose **Show This Mac** to add an approximate pin using macOS Location Services.
+PortPilot keeps the pin in memory until you hide it or quit.
+Switch to **Ports** or choose a process to filter **Connections**.
+Country and direction are estimates. PortPilot never submits peer IPs
+to a location API.
+
+Traffic comes from local process counters. Gaps, resets and short-lived
+processes can leave bytes uncounted. Allowed and blocked counts cover
+retained site decisions in the selected window. A dash means no receipts
+are available.
+
+**Overview → Website Inspector → View sample** opens a fictional route
+offline. Click a country or redirect to see IPs, ports, network and
+certificate details. **Check spelling** checks the host locally.
+For a real [remote report](docs/NETWORK_CONTROLS.md#inspect-a-website),
+review the URL and confirm an unlisted Cloudflare URL Scanner submission.
+Cloudflare sees your IP and the URL. Anyone with the report ID can see
+the results. Avoid personalized links. **Remote preview** is a separate
+[read-only screenshot](docs/NETWORK_CONTROLS.md#request-a-remote-preview)
+using your Cloudflare account. You review the outgoing URL before
+sending it. These checks cannot establish that a site is safe.
+
+Open **Connections**, **Firewall** or **VPN** directly from the menu bar or
+the main window. **Security** shows monitoring alerts. **Connections → Mac
+connections** shows a sampled view. Select a row for both endpoints. A
+port number cannot establish TLS. For an inspected Quick Proxy, open its
+**Requests** and select a recorded exchange to see available handshakes.
+Press **⌘F** to search, or choose **PID**, **Local port** or **Remote port**
+for an exact match. **Alert matches** shows connections flagged by the
+alert list. It does not block them. Use **⌘R** for a fresh snapshot.
+
+Choose a Quick Proxy listener to pause both directions, disconnect a client,
+deny a source IP or subnet, or block the whole listener. **Events** shows
+the latest 256 events and links a TCP connection to its captured HTTP requests.
+
+If a connection disappears or shows the wrong process, use the
+[short bug report template](docs/TROUBLESHOOTING.md#report-a-connection-problem)
+for the Mac app or `portpilot connections`. A full network dump is unnecessary.
+
+**VPN** shows the local connection state of profiles visible to macOS.
+Use **Open VPN Settings** or the provider’s app to connect. For a single
+Terminal, choose **New route** and supply an existing local HTTP CONNECT
+or SOCKS5 proxy, then choose **Open Terminal**. Only proxy-aware clients use
+that route. A VPN profile alone doesn’t supply a local proxy. PortPilot
+doesn’t supply VPN exits or verify geography.
+
+**Firewall** can block listed hostnames or allow only listed
+names. Match an exact host such as `metrics.example.test` or include all
+its subdomains. Use **Manage profiles** to prepare a list offline, or
+**Profiles** within a scope to review and apply one. Saved profiles never
+activate automatically. **Exceptions** allows one exact name for 5, 15 or
+60 minutes. In **Decisions**, turn on recording to review the latest 64
+checks in memory. Filter by outcome or search configured rule and exception
+names. Turning recording off clears the history.
+
+In **Network**, select an agent route and open **Route rules** to apply a
+policy to its proxy-aware clients. For a dry run before connecting the Mac
+filter, [test a hostname rule offline](docs/NETWORK_CONTROLS.md#block-a-site).
+While any rule is active, new tunnels on that route must use HTTP CONNECT or
+unauthenticated SOCKS5 CONNECT with a hostname. Plain HTTP and IP targets
+are refused. Existing tunnels and direct connections are unaffected.
+With the optional approved filter you can also target your Mac account
+or one running process. It checks new outbound sockets when macOS supplies
+a hostname. This path still requires signed on-device acceptance.
+
+**MCP** grants read-only access to one listener's counts and event types for
+up to ten minutes. See [Network controls](docs/NETWORK_CONTROLS.md) for setup,
+scope, limits and recovery.
+
+### Activity runs on macOS
+
+Open **Network → Activity**, name a run, click **Record** and start a task.
+Use **Map** to rewind through observed ports and peers or **Changes** to
+jump to a sample. Stop, repeat the task and choose **Compare** to see
+relationships observed in only one run. A run covers visible sockets across
+the Mac. Other apps can contribute to the difference.
+
+Runs are temporary unless you choose **Save on Mac**. In **Session**, link a
+saved run to a Lakshmana Rekha session or a Chitragupta task and lane. Reuse
+those IDs on a second run to compare them directly. You supply the IDs.
+PortPilot doesn't contact either app or attribute sockets to a task.
+
+`portpilot activity` lists saved summaries without session IDs. Only
+`portpilot activity --run "$RUN_ID" --linked` or **Copy linked report**
+includes them in a report. Right-click a saved run to copy its command.
+See [Activity runs](docs/ACTIVITY_RUNS.md) for examples, storage and schemas.
 
 ## Requirements
 
@@ -167,9 +375,18 @@ xcodebuild -project PortPilot.xcodeproj -scheme PortPilot \
     -configuration Release -derivedDataPath .build/xcode build
 ```
 
+The [Developer ID test build](docs/NETWORK_CONTROLS.md#developer-id-test-build)
+includes the optional macOS filter in the same `PortPilot.app` as the port and
+process tools. It has a different bundle ID from the standard build. Keep a
+backup before switching and check your settings. Enabling the filter requires
+macOS approval. Follow the [operator-assisted loopback checks](docs/NETWORK_CONTROLS.md#operator-assisted-loopback-checks)
+on an isolated test Mac.
+The Swift tests use an anonymous XPC connection. Only the operator checks
+exercise macOS flow delivery and enforcement.
+
 The Xcode scheme for the CLI target is `PortPilotCLI`, not `portpilot` — the two scheme names collide on case-insensitive filesystems (see CHANGELOG 3.1.0).
 
-CI (`.github/workflows/build.yml`) runs `swift test` on macOS and Linux and builds unsigned internal validation binaries and the app. It publishes nothing: release assets, npm and the Homebrew cask are published by the operator from signed `main` and a signed tag.
+CI (`.github/workflows/build.yml`) runs `swift test` on macOS and Linux and builds internal validation binaries. The macOS job also [compiles the combined app and firewall provider](docs/NETWORK_CONTROLS.md#local-checks) without signing. It runs the native menu bar fixture when a desktop session is available and only compiles it on headless runners. Live firewall checks require a signed installation and operator approval. CI publishes nothing. The operator publishes release assets, npm and the Homebrew cask from signed `main` and a signed tag.
 
 ### npm scripts
 

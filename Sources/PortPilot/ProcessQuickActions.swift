@@ -68,7 +68,7 @@ struct ProcessQuickActions: View {
         .font(.system(size: 11))
         .buttonStyle(.bordered).controlSize(.small)
         .frame(maxWidth: 400, alignment: .leading)
-        .sheet(item: $captureTarget) { target in PacketCaptureView(port: target) }
+        .themedSheet(item: $captureTarget) { target in PacketCaptureView(port: target) }
         .onChange(of: port.id) { _ in stopTarget = nil }
     }
 }

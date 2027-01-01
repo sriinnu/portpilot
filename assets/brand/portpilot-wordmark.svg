@@ -1,7 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="150" viewBox="0 0 600 150" role="img" aria-labelledby="title">
-  <title id="title">P/ PortPilot</title>
-  <rect width="600" height="150" rx="24" fill="#141719"/>
-  <g fill="none" stroke="#e5ae82" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="translate(30 35) scale(3.2)"><path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0V8Zm6 10v3"/></g>
-  <text x="148" y="100" fill="#e5ae82" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="72" font-weight="700" letter-spacing="-6">P/</text>
-  <text x="255" y="96" fill="#edf0e9" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="52" font-weight="600" letter-spacing="-2">PortPilot</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="128" viewBox="0 0 440 128">
+  <title>PortPilot</title>
+<defs>
+  <linearGradient id="petals" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop stop-color="#65dcff"/><stop offset="0.5" stop-color="#1561ef"/><stop offset="1" stop-color="#a469ff"/>
+  </linearGradient>
+</defs>
+<rect width="440" height="128" rx="24" fill="#02021c"/>
+<g transform="translate(24 18) scale(0.92)"><path d="M50 2 Q66 19 67 34 Q76 26 92 22 Q91 42 82 54 Q90 52 99 55
+Q86 82 66 84 Q53 85 50 98 Q47 85 34 84 Q14 82 1 55 Q10 52 18 54
+Q9 42 8 22 Q24 26 33 34 Q34 19 50 2 Z" fill="url(#petals)"/>
+<path d="M46.5 81 V69 L29 56 A7.5 7.5 0 1 1 35 51 L46.5 60 V39
+A7.5 7.5 0 1 1 53.5 39 V60 L65 51 A7.5 7.5 0 1 1 71 56
+L53.5 69 V81 Z" fill="#b3ffde"/></g>
+<text x="137" y="85" fill="#f3f6f9" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
+  font-size="61" font-weight="650" letter-spacing="-2">PortPilot</text>
 </svg>

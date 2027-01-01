@@ -12,23 +12,16 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
     @ViewBuilder let inspector: () -> Inspector
     @ViewBuilder let schedules: () -> Schedules
     @State private var showInspector = false
+    @State private var requestsFor: PortProcess?
     @State private var orbitList = false
+    @State private var activeRoute: UUID?
+    @State private var connectionFilter = ConnectionSearch()
+    @StateObject private var overview = OverviewHistory()
     @State private var shellInput = ""
     @State private var shellReceipt = "Type help. This prompt navigates PortPilot; it does not execute system commands."
 
     private var direction: VisualTheme { settings.visualTheme }
     private var ports: [PortProcess] { viewModel.filteredPorts }
-    private var title: String {
-        switch direction {
-        case .instrument: return "Listening ports"
-        case .relay: return "LISTENERS / LOCAL SESSION"
-        case .fieldwork: return "Your working landscape."
-        case .focus: return "A closer look."
-        case .shell: return "Know what’s listening."
-        case .play: return "A place for every port."
-        case .orbit: return "Everything has a place."
-        }
-    }
     private var isRail: Bool { direction == .focus || direction == .orbit }
     private var isSidebar: Bool { direction == .instrument }
     private func interfaceFont(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design? = nil) -> Font {
@@ -42,19 +35,49 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
                 if isSidebar { LiquidSidebar(viewModel: viewModel, selectedMainTab: $selectedTab) }
                 if isRail { rail }
                 VStack(spacing: 0) {
-                    if selectedTab == .ports { portsWorkspace }
-                    else if selectedTab == .security { SecurityCenterView() }
-                    else { schedules() }
+                    switch selectedTab {
+                    case .overview:
+                        Overview(viewModel: viewModel, history: overview) { tab, route, filter in
+                            activeRoute = route
+                            connectionFilter = filter
+                            selectedTab = tab
+                        }
+                    case .ports: portsWorkspace
+                    case .security: SecurityCenterView()
+                    case .schedules: schedules()
+                    case .network:
+                        NetworkPanel(viewModel: viewModel, listener: activeRoute, filter: connectionFilter,
+                                     countries: overview.countries, onSelect: { activeRoute = $0 }) {
+                            selectedTab = .rules
+                        }
+                    case .firewall:
+                        SiteFirewallPanel(viewModel: viewModel, selected: activeRoute, embedded: true) {
+                            activeRoute = $0
+                        }
+                    case .rules:
+                        SiteFirewallPanel(viewModel: viewModel, selected: activeRoute, embedded: true,
+                                          openFirewall: { selectedTab = .firewall }) {
+                            activeRoute = $0
+                        }
+                    case .vpn:
+                        VPNWorkspace(viewModel: viewModel) { route in
+                            activeRoute = route
+                            selectedTab = .network
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if direction == .shell { commandPrompt }
-            MainStatusBar(viewModel: viewModel)
+            MainStatusBar(viewModel: viewModel, selectedTab: selectedTab)
         }
         .font(interfaceFont(size: 12))
         .background(Theme.Surface.windowBackground)
         .tint(Theme.paletteAccent)
-        .sheet(isPresented: $showInspector) {
+        .themedSheet(item: $requestsFor) { process in
+            PortRequestsView(process: process, viewModel: viewModel)
+        }
+        .themedSheet(isPresented: $showInspector) {
             VStack(spacing: 0) {
                 HStack { PortPilotIdentity(); Spacer(); Button("Done") { showInspector = false }.keyboardShortcut(.cancelAction) }.padding()
                 Divider()
@@ -68,9 +91,13 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
     private var topNavigation: some View {
         HStack(spacing: 20) {
             PortPilotIdentity()
-            if direction == .shell { Text("/ interactive").foregroundStyle(.secondary).font(interfaceFont(size: 10, design: .monospaced)) }
             Spacer()
-            sectionButtons
+            ViewThatFits(in: .horizontal) {
+                sectionButtons.fixedSize()
+                Picker("Section", selection: $selectedTab) {
+                    ForEach(MainTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.labelsHidden().frame(width: 128)
+            }
             Spacer()
             directionPicker
             Button(action: onCommands) { Image(systemName: "command") }.help("Commands (⌘K)")
@@ -85,9 +112,9 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
         HStack(spacing: 5) {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Button { selectedTab = tab } label: {
-                    Text(tab == .security ? "Observations" : tab.rawValue)
+                    Text(tab.rawValue).fixedSize()
                         .font(interfaceFont(size: 11, weight: selectedTab == tab ? .semibold : .regular))
-                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .padding(.horizontal, 8).padding(.vertical, 8)
                         .background(selectedTab == tab ? Theme.paletteAccent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: direction.radius))
                         .foregroundStyle(selectedTab == tab ? Theme.paletteAccent : .secondary)
                 }
@@ -98,11 +125,11 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
 
     private var directionPicker: some View {
         Menu {
-            Picker("Interface", selection: $settings.visualTheme) {
-                ForEach(VisualTheme.allCases) { theme in Text("\(theme.number) / \(theme.rawValue)").tag(theme) }
+            Picker("Workspace layout", selection: $settings.visualTheme) {
+                ForEach(VisualTheme.allCases) { theme in Text(theme.rawValue).tag(theme) }
             }
-        } label: { Text("\(direction.number) / \(direction.rawValue)").font(interfaceFont(size: 10, design: .monospaced)) }
-        .help("Choose one of seven interfaces")
+        } label: { Text(direction.rawValue).font(interfaceFont(size: 11)) }
+        .help("Switch workspace layout")
     }
 
     private var rail: some View {
@@ -110,13 +137,13 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
             PortPilotIdentity(compact: true).padding(.vertical, 10)
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Button { selectedTab = tab } label: {
-                    Image(systemName: tab == .ports ? "powerplug" : tab == .security ? "exclamationmark.bubble" : "clock")
+                    Image(systemName: tab.symbol)
                         .font(interfaceFont(size: 17)).frame(width: 38, height: 38)
                         .background(selectedTab == tab ? Theme.paletteAccent.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 11))
                         .foregroundStyle(selectedTab == tab ? Theme.paletteAccent : .secondary)
                 }
-                .help(tab == .security ? "Observations" : tab.rawValue)
-                .accessibilityLabel(tab == .security ? "Observations" : tab.rawValue)
+                .help(tab.rawValue)
+                .accessibilityLabel(tab.rawValue)
                 .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
             Button(action: onCommands) { Image(systemName: "command").frame(width: 38, height: 38) }.help("Commands (⌘K)")
@@ -137,12 +164,13 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
                 HStack {
                     Text("\(port.command) · PID \(String(port.pid))").font(interfaceFont(size: 11)).lineLimit(1)
                     Spacer()
+                    requestsButton(port)
                     ProcessQuickActions(port: port, viewModel: viewModel)
                 }.padding(.horizontal, 24).padding(.vertical, 10)
             }
             MainWindowToolbar(searchText: $viewModel.searchText, viewModel: viewModel,
                 onRefresh: { viewModel.refreshPorts() }, onSettings: { (NSApp.delegate as? AppDelegate)?.openSettingsWindow() },
-                isLoading: viewModel.isLoading, portCount: viewModel.portCount, totalCount: viewModel.totalCount, selectedMainTab: $selectedTab)
+                isLoading: viewModel.isLoading, portCount: viewModel.portCount, totalCount: viewModel.totalCount)
             if !isSidebar { filters }
             Divider()
             GeometryReader { geometry in
@@ -163,22 +191,12 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
     }
 
     private var heading: some View {
-        HStack(alignment: .center, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(direction == .shell ? "LOCAL USER SESSION / PORTPILOT" : "\(direction.number) / \(direction.rawValue.uppercased())")
-                    .font(interfaceFont(size: 9, weight: .medium, design: .monospaced)).tracking(1.6).foregroundStyle(.secondary)
-                Text(title).font(PortPilotTypography.heading(direction: direction)).tracking(direction == .fieldwork ? -1.2 : -0.8)
-                if direction == .fieldwork { Text("Services grouped by observed repository or working directory.").font(interfaceFont(size: 11)).foregroundStyle(.secondary) }
-                if direction == .orbit { Text("Your listeners. Their processes. One clear view.").font(interfaceFont(size: 11)).foregroundStyle(.secondary) }
-            }
+        HStack(spacing: 12) {
+            Text("Listening ports").font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Spacer()
             if isSidebar { directionPicker }
-            if direction == .play {
-                VStack(spacing: 0) { Text("\(ports.count)").font(interfaceFont(size: 29, weight: .bold, design: .monospaced)); Text("shown").font(interfaceFont(size: 9)) }
-                    .frame(width: 68, height: 68).background(Theme.paletteAccent.opacity(0.12), in: Circle()).rotationEffect(.degrees(7))
-            }
         }
-        .padding(.horizontal, 24).padding(.vertical, direction == .relay ? 15 : 21)
+        .padding(.horizontal, 20).padding(.vertical, 14)
     }
 
     private var filters: some View {
@@ -233,29 +251,43 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
         .background(Theme.Surface.controlBackground)
     }
 
-    private func listenerRow(_ port: PortProcess) -> some View {
-        Button { viewModel.selectedPort = port } label: {
-            HStack(spacing: 12) {
-                Text(port.isUnixSocket ? "UNIX" : ":\(port.port)").font(interfaceFont(size: 12, weight: .semibold, design: .monospaced)).frame(width: 80, alignment: .leading)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(port.command).font(interfaceFont(size: 12, weight: .medium)).lineLimit(1)
-                    Text(port.protocolName.uppercased() + (port.isStopped ? " · FROZEN" : "") + (port.framework.map { " · \($0)" } ?? ""))
-                        .font(interfaceFont(size: 9, design: .monospaced)).foregroundStyle(port.isStopped ? Theme.Status.warning : .secondary)
-                }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 4) { Text("\(port.pid)").font(interfaceFont(size: 10, design: .monospaced)); Text(port.user).font(interfaceFont(size: 9)).foregroundStyle(.secondary) }
-            }
-            .padding(.horizontal, 12).padding(.vertical, direction == .relay ? 9 : 13)
-            .contentShape(Rectangle())
-            .background(viewModel.selectedPort?.id == port.id ? Theme.paletteAccent.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: direction.radius))
+    @ViewBuilder private func requestsButton(_ port: PortProcess) -> some View {
+        if port.protocolName.lowercased() == "tcp" {
+            Button { requestsFor = port } label: { Label("Requests", systemImage: "list.bullet.rectangle") }
+                .accessibilityLabel("View HTTP requests on port \(port.port)")
+                .help("View incoming HTTP and HTTPS from a development server or Quick Proxy")
         }
-        .buttonStyle(.plain).accessibilityLabel("Inspect \(port.command), \(port.protocolName), port \(port.port), PID \(port.pid)")
-        .accessibilityAddTraits(viewModel.selectedPort?.id == port.id ? .isSelected : [])
+    }
+
+    private func listenerRow(_ port: PortProcess) -> some View {
+        HStack(spacing: 4) {
+            Button { viewModel.selectedPort = port } label: {
+                HStack(spacing: 12) {
+                    Text(port.isUnixSocket ? "UNIX" : ":\(port.port)").font(interfaceFont(size: 12, weight: .semibold, design: .monospaced)).frame(width: 80, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(port.command).font(interfaceFont(size: 12, weight: .medium)).lineLimit(1)
+                        Text(port.protocolName.uppercased() + (port.isStopped ? " · FROZEN" : "") + (port.framework.map { " · \($0)" } ?? ""))
+                            .font(interfaceFont(size: 9, design: .monospaced)).foregroundStyle(port.isStopped ? Theme.Status.warning : .secondary)
+                    }
+                    Spacer(minLength: 4)
+                    VStack(alignment: .trailing, spacing: 4) { Text("\(port.pid)").font(interfaceFont(size: 10, design: .monospaced)); Text(port.user).font(interfaceFont(size: 9)).foregroundStyle(.secondary) }
+                }
+                .padding(.horizontal, 12).padding(.vertical, direction == .relay ? 9 : 13)
+                .contentShape(Rectangle())
+                .background(viewModel.selectedPort?.id == port.id ? Theme.paletteAccent.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: direction.radius))
+            }
+            .buttonStyle(.plain).accessibilityLabel("Inspect \(port.command), \(port.protocolName), port \(port.port), PID \(port.pid)")
+            .accessibilityAddTraits(viewModel.selectedPort?.id == port.id ? .isSelected : [])
+            requestsButton(port).labelStyle(.iconOnly).buttonStyle(.borderless).padding(.trailing, 6)
+        }
         .contextMenu { processMenu(port) }
     }
 
     @ViewBuilder private func processMenu(_ port: PortProcess) -> some View {
         Button("Inspect") { viewModel.selectedPort = port; showInspector = true }
+        if port.protocolName.lowercased() == "tcp" {
+            Button("View requests…") { requestsFor = port }
+        }
         Button(port.isStopped ? "Resume process" : "Freeze process") { onPauseResume(port) }
         Button("Stop process…", role: .destructive) { onKill(port) }
         Button(viewModel.isFavorite(port: port.port) ? "Remove favorite" : "Favorite port") { viewModel.toggleFavorite(port: port.port) }
@@ -298,7 +330,7 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
                 ForEach(ports) { port in
                     Button { viewModel.selectedPort = port } label: {
                         VStack(alignment: .leading, spacing: 12) {
-                            HStack { PortPilotPlug().stroke(lineWidth: 1.5).frame(width: 15, height: 15); Spacer(); Text(port.protocolName.uppercased()).font(interfaceFont(size: 9, design: .monospaced)) }
+                            HStack { PortPilotMark().frame(width: 15, height: 15); Spacer(); Text(port.protocolName.uppercased()).font(interfaceFont(size: 9, design: .monospaced)) }
                             Text(port.isUnixSocket ? "UNIX" : ":\(port.port)").font(interfaceFont(size: 31, weight: .semibold, design: .monospaced)).tracking(-1)
                             Text(port.command).font(interfaceFont(size: 13, weight: .semibold)).lineLimit(1)
                             Text("PID \(port.pid) · \(port.user)").font(interfaceFont(size: 9)).foregroundStyle(.secondary)

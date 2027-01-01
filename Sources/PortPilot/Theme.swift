@@ -224,7 +224,8 @@ enum Theme {
         }
 
         private static var themedGroupedFill: ThemeColorPair {
-            blend(controlBase, with: Theme.palette.accent, lightFraction: 0.02, darkFraction: 0.06)
+            if AppSettings.shared.colorSkin != nil, let surface = Theme.palette.surface { return surface }
+            return blend(controlBase, with: Theme.palette.accent, lightFraction: 0.02, darkFraction: 0.06)
         }
 
         private static var themedRowHover: ThemeColorPair {
@@ -347,7 +348,7 @@ enum Theme {
         static var tunnels: String { Theme.icon("point.3.connected.trianglepath.dotted", "point.3.connected.trianglepath.dotted") }
 
         // Navigation / tabs
-        static var appLogo: String { "powerplug" }
+        static var appLogo: String { "network" }
         static var portsTab: String { Theme.icon("network", "network") }
         static var socketsTab: String { Theme.icon("point.3.connected.trianglepath.dotted", "point.3.connected.trianglepath.dotted") }
 
