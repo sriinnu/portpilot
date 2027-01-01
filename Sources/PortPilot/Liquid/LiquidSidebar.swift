@@ -120,10 +120,16 @@ struct LiquidSidebar: View {
                 Text(src.rawValue)
                     .font(appSettings.appFont(size: 11, weight: .medium))
                     .foregroundColor(selected ? Theme.Badge.accentText : .primary.opacity(0.85))
-                Spacer()
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                    .help(src.rawValue)
+                Spacer(minLength: 0)
                 if count > 0 {
-                    Text(verbatim: "\(count)")
+                    Text(count.formatted(.number.notation(.compactName)))
                         .font(appSettings.appMonoFont(size: 9, weight: .semibold))
+                        .monospacedDigit()
+                        .fixedSize()
+                        .accessibilityLabel(count.formatted())
                         .foregroundColor(selected ? Theme.Badge.accentText.opacity(0.85) : .secondary)
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(
@@ -178,10 +184,15 @@ struct LiquidSidebar: View {
                 Text(label)
                     .font(appSettings.appFont(size: 13, weight: .semibold))
                     .foregroundColor(selected ? Theme.Badge.accentText : .primary)
-                Spacer()
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                    .help(label)
+                Spacer(minLength: 0)
                 if let count {
-                    Text(String(count))
+                    Text(count.formatted(.number.notation(.compactName)))
                         .monospacedDigit().font(.caption)
+                        .fixedSize()
+                        .accessibilityLabel(count.formatted())
                         .foregroundColor(selected ? Theme.Badge.accentText : .secondary)
                 }
             }
@@ -206,7 +217,9 @@ struct LiquidSidebar: View {
                 Text(label)
                     .font(appSettings.appFont(size: 11, weight: .medium))
                     .foregroundColor(selected ? Theme.Badge.accentText : .primary.opacity(0.85))
-                Spacer()
+                    .lineLimit(1)
+                    .help(label)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(

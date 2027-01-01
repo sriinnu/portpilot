@@ -52,7 +52,9 @@ struct VPNWorkspace: View {
     @ObservedObject var viewModel: PortViewModel
     let inspect: (UUID) -> Void
     @State private var services: [VPNService]?
-    @State private var checked = false
+    @State private var lastChecked: Date?
+    @State private var readFailed = false
+    @State private var refreshing = true
     @State private var refresh = 0
     @State private var creating = false
     @State private var settingsFailed = false
@@ -65,7 +67,13 @@ struct VPNWorkspace: View {
                 HStack {
                     Text("VPN & tunnels").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Button { refresh += 1 } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    Button {
+                        refreshing = true
+                        refresh += 1
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(refreshing)
                 }
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
@@ -128,8 +136,12 @@ struct VPNWorkspace: View {
             while !Task.isCancelled {
                 let snapshot = await Task.detached(priority: .utility) { VPNService.read() }.value
                 guard !Task.isCancelled else { return }
-                services = snapshot
-                checked = true
+                if let snapshot {
+                    services = snapshot
+                    lastChecked = .now
+                }
+                readFailed = snapshot == nil
+                refreshing = false
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
             }
         }
@@ -143,23 +155,33 @@ struct VPNWorkspace: View {
     }
 
     @ViewBuilder private var vpnList: some View {
+        if readFailed {
+            NetworkNotice(message: services == nil
+                ? "Couldn’t read VPN status. Check System Settings or your VPN app."
+                : "Couldn’t refresh VPN status. Showing the last results.")
+        }
         if let services {
             ForEach(services) { service in
                 Divider()
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Text(service.name).fontWeight(.medium).lineLimit(2)
-                    Spacer()
+                    Spacer(minLength: 8)
                     Label(service.state.rawValue, systemImage: service.state == .connected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(service.state == .connected ? Theme.paletteAccent : Color.secondary)
+                        .fixedSize(horizontal: true, vertical: false)
                 }.accessibilityElement(children: .combine)
             }
             if services.isEmpty {
                 Text("No VPN profiles visible to PortPilot. Check your provider’s app or add a VPN in System Settings.")
             }
-        } else if checked {
-            NetworkNotice(message: "Couldn’t read VPN status. Check System Settings or your VPN app.")
-        } else {
+        }
+        if refreshing {
             ProgressView("Checking VPN profiles…")
+                .controlSize(.small)
+        } else if let lastChecked {
+            Text("Last checked \(lastChecked.formatted(date: .omitted, time: .shortened))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

@@ -249,13 +249,14 @@ struct FilterControls: View {
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(viewModel.isLoadingAllConnections || viewModel.isLoading)
             }
-            HStack {
-                Text("Destination")
-                TextField("All addresses or one IP / CIDR", text: $network).accessibilityLabel("Destination IP or CIDR")
-                TextField("All ports or one port", text: $port).frame(width: 160).accessibilityLabel("Destination port")
+            HStack(alignment: .bottom, spacing: 12) {
+                NetworkFormField(title: "Destination IP or CIDR", prompt: "Any address", text: $network)
+                NetworkFormField(title: "Destination port", prompt: "Any port", text: $port)
+                    .frame(maxWidth: 145)
                 Button("Reset") { network = ""; port = "" }
+                    .controlSize(.large)
                     .disabled(network.isEmpty && port.isEmpty).accessibilityLabel("Reset destination to all IPs and ports")
-            }.textFieldStyle(.roundedBorder)
+            }
             if scope.valid {
                 Text("One rule per process. A scoped rule skips flows missing the required endpoint. Release a rule to change its scope.")
                     .font(.callout).foregroundStyle(.secondary)

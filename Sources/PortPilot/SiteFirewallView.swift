@@ -118,12 +118,13 @@ struct SiteRuleLab: View {
                 Spacer()
                 Text("Preview only · no traffic changed").font(.caption).foregroundStyle(.secondary)
             }
-            HStack {
-                TextField("Block hostname", text: $rule).accessibilityLabel("Hostname to block")
-                Toggle("Include subdomains", isOn: $includeChildren).toggleStyle(.checkbox)
+            HStack(alignment: .top, spacing: 12) {
+                NetworkFormField(title: "Hostname to block", prompt: "example.test", text: $rule)
+                NetworkFormField(title: "Destination to test", prompt: "www.example.test", text: $destination)
             }
-            HStack {
-                TextField("Destination to check", text: $destination).accessibilityLabel("Destination to test")
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Toggle("Include subdomains", isOn: $includeChildren).toggleStyle(.checkbox)
+                Spacer(minLength: 0)
                 if let trial {
                     Label(trial ? "Would block" : "Would allow", systemImage: trial ? "xmark.shield" : "checkmark.shield")
                         .font(.callout.weight(.medium))
@@ -262,8 +263,7 @@ struct SiteRuleEditor: View {
     }
 
     private var field: some View {
-        TextField("Hostname", text: $input, prompt: Text("api.example.test")).textFieldStyle(.roundedBorder)
-            .accessibilityLabel("Site hostname")
+        NetworkFormField(title: "Site hostname", prompt: "api.example.test", text: $input)
             .accessibilityHint("Enter a hostname without a scheme, port or path.")
     }
 
@@ -307,13 +307,15 @@ struct SiteRuleEditor: View {
     }
 
     @ViewBuilder private var ruleControls: some View {
-        HStack {
-            field.onSubmit(reviewRule)
+        field.onSubmit(reviewRule)
+        HStack(spacing: 12) {
             Picker("Match", selection: $subdomains) {
                 Text("Exact host").tag(false)
                 Text("Include subdomains").tag(true)
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            Spacer(minLength: 0)
             Button(mode == .block ? "Block…" : "Allow…", action: reviewRule)
+                .buttonStyle(.borderedProminent)
                 .disabled(pending || name == nil || ruleIssue != nil)
         }
         feedback(issue: ruleIssue)
@@ -359,12 +361,14 @@ struct SiteRuleEditor: View {
         let permits = sites.permits.filter { $0.deadline > now }
         let full = permits.count >= SiteFirewall.permitLimit
         let blocked = name.map { sites.decision(for: $0, now: now).outcome == .blocked } == true
-        HStack {
-            field.onSubmit(reviewException)
+        field.onSubmit(reviewException)
+        HStack(spacing: 12) {
             Picker("Duration", selection: $minutes) {
                 ForEach([5, 15, 60], id: \.self) { Text("\($0) min") }
             }.frame(width: 135)
+            Spacer(minLength: 0)
             Button("Allow temporarily…", action: reviewException)
+                .buttonStyle(.borderedProminent)
                 .disabled(pending || !sites.active || full || !blocked)
         }
         if !sites.active { Text("Apply a policy before adding exceptions.") }

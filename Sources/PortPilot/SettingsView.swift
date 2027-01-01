@@ -151,6 +151,8 @@ private struct SettingsSidebarRow: View {
 
             Text(pane.rawValue)
                 .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                .lineLimit(1)
+                .help(pane.rawValue)
 
             Spacer(minLength: 0)
         }

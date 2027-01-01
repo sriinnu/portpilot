@@ -205,6 +205,25 @@ struct NetworkSearchField: View {
     }
 }
 
+struct NetworkFormField: View {
+    let title: String
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.callout.weight(.medium))
+                .accessibilityHidden(true)
+            TextField(title, text: $text, prompt: Text(prompt))
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.large)
+                .accessibilityLabel(title)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct ConnectionSnapshotView: View {
     let snapshot: [EstablishedConnection]
     let lastRefresh: Date?
@@ -320,12 +339,12 @@ struct NewAgentRoute: View {
             Label("New proxy route", systemImage: "terminal").font(.title2.bold())
             Text("Use the local SOCKS5 or HTTP CONNECT port from your VPN or proxy app. Start the route, then choose Open Terminal. Only clients that use the proxy variables follow it.")
             Form {
-                TextField("Route name", text: $name, prompt: Text("Work terminal"))
+                NetworkFormField(title: "Route name", prompt: "Work terminal", text: $name)
                 Picker("Gateway type", selection: $gateway) {
                     ForEach(AgentRoute.Gateway.allCases, id: \.self) { Text($0.rawValue) }
                 }
-                TextField("Proxy port on 127.0.0.1", text: $gatewayPort, prompt: Text("Port of your existing proxy"))
-                TextField("Listen port on 127.0.0.1", text: $listenPort, prompt: Text("Unused port, 1024–65535"))
+                NetworkFormField(title: "Proxy port on 127.0.0.1", prompt: "Port of your existing proxy", text: $gatewayPort)
+                NetworkFormField(title: "Listen port on 127.0.0.1", prompt: "Unused port, 1024–65535", text: $listenPort)
             }
             Text("Any local process can use this listener. Keep gateway authentication enabled. PortPilot doesn’t verify the exit country, tunnel DNS for all apps or prevent direct connections.")
                 .font(.callout).foregroundStyle(.secondary)
