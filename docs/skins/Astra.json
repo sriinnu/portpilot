@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Astra",
+  "light": {
+    "window": "#EAF1FF",
+    "surface": "#F8FAFF",
+    "chrome": "#DDE6FA",
+    "accent": "#263FA5",
+    "onAccent": "#FFFFFF"
+  },
+  "dark": {
+    "window": "#070D1E",
+    "surface": "#101A35",
+    "chrome": "#171C3F",
+    "accent": "#80E7FF",
+    "onAccent": "#081526"
+  }
+}

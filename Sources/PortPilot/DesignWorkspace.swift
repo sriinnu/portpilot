@@ -46,11 +46,17 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
                     case .security: SecurityCenterView()
                     case .schedules: schedules()
                     case .network:
-                        NetworkPanel(viewModel: viewModel, listener: activeRoute, filter: connectionFilter, onSelect: { activeRoute = $0 }) {
-                            selectedTab = .firewall
+                        NetworkPanel(viewModel: viewModel, listener: activeRoute, filter: connectionFilter,
+                                     countries: overview.countries, onSelect: { activeRoute = $0 }) {
+                            selectedTab = .rules
                         }
                     case .firewall:
                         SiteFirewallPanel(viewModel: viewModel, selected: activeRoute, embedded: true) {
+                            activeRoute = $0
+                        }
+                    case .rules:
+                        SiteFirewallPanel(viewModel: viewModel, selected: activeRoute, embedded: true,
+                                          openFirewall: { selectedTab = .firewall }) {
                             activeRoute = $0
                         }
                     case .vpn:
@@ -119,11 +125,11 @@ struct DesignWorkspace<Inspector: View, Schedules: View>: View {
 
     private var directionPicker: some View {
         Menu {
-            Picker("Interface", selection: $settings.visualTheme) {
-                ForEach(VisualTheme.allCases) { theme in Text("\(theme.number) / \(theme.rawValue)").tag(theme) }
+            Picker("Workspace layout", selection: $settings.visualTheme) {
+                ForEach(VisualTheme.allCases) { theme in Text(theme.rawValue).tag(theme) }
             }
-        } label: { Text("\(direction.number) / \(direction.rawValue)").font(interfaceFont(size: 10, design: .monospaced)) }
-        .help("Choose one of seven interfaces")
+        } label: { Text(direction.rawValue).font(interfaceFont(size: 11)) }
+        .help("Switch workspace layout")
     }
 
     private var rail: some View {

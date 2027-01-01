@@ -72,6 +72,7 @@ private struct FilterSetup: View {
 
 struct SystemSiteControls: View {
     @ObservedObject var viewModel: PortViewModel
+    var openFirewall: (() -> Void)? = nil
     @ObservedObject private var client = FilterClient.siteSession
     @State private var disconnecting = false
     @State private var choosing = false
@@ -90,14 +91,22 @@ struct SystemSiteControls: View {
                         .accessibilityLabel("Choose site policy scope").accessibilityValue(target)
                     Text(client.status).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Disconnect…") { disconnecting = true }
-                        .confirmationDialog("Disconnect and release all site rules?", isPresented: $disconnecting,
-                                            titleVisibility: .visible) {
-                            Button("Disconnect", role: .destructive) {
-                                client.disconnect("Disconnected. The system extension stays installed.")
+                    if openFirewall == nil {
+                        Button("Disconnect…") { disconnecting = true }
+                            .confirmationDialog("Disconnect and release all site rules?", isPresented: $disconnecting,
+                                                titleVisibility: .visible) {
+                                Button("Disconnect", role: .destructive) {
+                                    client.disconnect("Disconnected. The system extension stays installed.")
+                                }
                             }
-                        }
+                    }
                 }.disabled(client.pending)
+            } else if let openFirewall {
+                HStack {
+                    Text(client.status).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Open Firewall", action: openFirewall)
+                }
             } else {
                 FilterSetup(client: client)
             }
@@ -151,6 +160,7 @@ struct SystemSiteControls: View {
             }.padding(20).frame(width: 520, height: 445)
         }
         .task {
+            if openFirewall != nil, client.setup == .unknown { await client.inspect() }
             while !Task.isCancelled {
                 if client.connected { client.send() }
                 try? await Task.sleep(nanoseconds: 2_000_000_000)

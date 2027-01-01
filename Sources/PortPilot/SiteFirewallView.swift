@@ -4,6 +4,7 @@ struct SiteFirewallPanel: View {
     @ObservedObject var viewModel: PortViewModel
     let choose: (UUID?) -> Void
     let embedded: Bool
+    let openFirewall: (() -> Void)?
     #if PORTPILOT_NETWORK_FILTER
     @State private var processes = false
     #endif
@@ -11,10 +12,12 @@ struct SiteFirewallPanel: View {
     @State private var selection: UUID?
     @State private var creating = false
 
-    init(viewModel: PortViewModel, selected: UUID?, embedded: Bool = false, choose: @escaping (UUID?) -> Void) {
+    init(viewModel: PortViewModel, selected: UUID?, embedded: Bool = false,
+         openFirewall: (() -> Void)? = nil, choose: @escaping (UUID?) -> Void) {
         self.viewModel = viewModel
         self.choose = choose
         self.embedded = embedded
+        self.openFirewall = openFirewall
         // A missing route must never silently select the wider Mac scope.
         #if PORTPILOT_NETWORK_FILTER
         _selection = State(initialValue: selected)
@@ -28,7 +31,7 @@ struct SiteFirewallPanel: View {
         let quickProxy = viewModel.proxySessions.contains { $0.id == selection && $0.agentRoute == nil }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Firewall").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(openFirewall == nil ? "Firewall" : "Rules").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 #if PORTPILOT_NETWORK_FILTER
                 Button { processes = true } label: { Label("Process policies", systemImage: "app.badge") }
@@ -36,10 +39,14 @@ struct SiteFirewallPanel: View {
                 #endif
                 if !embedded { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
             }
+            if openFirewall != nil {
+                Text("Choose where the rules apply. See site rules, temporary exceptions and recorded decisions for that scope.")
+                    .foregroundStyle(.secondary)
+            }
             HStack {
                 Picker("Apply to", selection: $selection) {
                     #if PORTPILOT_NETWORK_FILTER
-                    Text("My apps · macOS filter").tag(UUID?.none)
+                    Text("Mac site policies").tag(UUID?.none)
                     #else
                     Text("Choose an agent route").tag(UUID?.none)
                     #endif
@@ -63,7 +70,7 @@ struct SiteFirewallPanel: View {
                 }
             } else {
                 #if PORTPILOT_NETWORK_FILTER
-                SystemSiteControls(viewModel: viewModel)
+                SystemSiteControls(viewModel: viewModel, openFirewall: openFirewall)
                 #else
                 VStack(spacing: 12) {
                     Image(systemName: "shield.lefthalf.filled").font(.system(size: 34)).foregroundStyle(.secondary)

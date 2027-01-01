@@ -143,7 +143,9 @@ struct Overview: View {
             nodes = ConnectionMap.Node.ranked(viewModel.allConnections)
         }
         .themedSheet(item: $explorer) { item in
-            CountryExplorer(snapshot: item) { remote in open(.network, nil, .init(query: remote)) }
+            CountryExplorer(snapshot: item, macLocation: history.countries.macLocation) { connection in
+                open(.network, nil, .init(query: connection.remoteAddress))
+            }
         }
         .task(id: history.revision) { [revision = history.revision] in await sample(revision) }
     }
@@ -313,6 +315,9 @@ struct Overview: View {
             section("Routes & VPN", action: "Manage") { open(.vpn, nil, .init()) }
             routeRow("shield.lefthalf.filled", "Firewall", filterStatus, Theme.Status.warning) {
                 open(.firewall, nil, .init())
+            }
+            routeRow(MainTab.rules.symbol, "Rules", "Site and process policies", Theme.paletteAccent) {
+                open(.rules, nil, .init())
             }
             routeRow("lock.shield", "VPN", vpnStatus, Theme.Section.proxy) { open(.vpn, nil, .init()) }
             Divider()

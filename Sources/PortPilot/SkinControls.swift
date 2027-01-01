@@ -14,12 +14,12 @@ struct SkinControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(active.map { "Active theme · \($0.name)" } ?? "Using interface colors")
+                Text(active.map { "Current skin · \($0.name)" } ?? "Layout colors")
                     .font(.headline)
                     .accessibilityFocused($announceStatus)
                 Spacer()
                 if active != nil {
-                    Button("Restore interface colors") {
+                    Button("Use layout colors") {
                         active = nil
                         announceStatus = true
                     }
@@ -42,8 +42,8 @@ struct SkinControls: View {
                             .stroke(selected ? Theme.paletteAccent : .clear, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Preview \(preset.name) theme")
-                    .accessibilityValue(selected ? "Selected" : "")
+                    .accessibilityLabel("Preview \(preset.name) skin")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             if let active, !InterfaceSkin.examples.contains(active) { samples(active) }
@@ -81,7 +81,7 @@ struct SkinControls: View {
                     HStack {
                         Spacer()
                         Button("Cancel") { draft = nil }.keyboardShortcut(.cancelAction)
-                        Button("Apply theme") {
+                        Button("Apply skin") {
                             active = skin
                             draft = nil
                             announceStatus = true

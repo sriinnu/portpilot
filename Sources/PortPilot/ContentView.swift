@@ -7,6 +7,7 @@ enum MainTab: String, CaseIterable {
     case ports = "Ports"
     case network = "Connections"
     case firewall = "Firewall"
+    case rules = "Rules"
     case vpn = "VPN"
     case security = "Security"
     case schedules = "Schedules"
@@ -17,13 +18,14 @@ enum MainTab: String, CaseIterable {
         case .ports: return Theme.Icon.portsTab
         case .network: return "point.3.connected.trianglepath.dotted"
         case .firewall: return "shield.lefthalf.filled"
+        case .rules: return "list.bullet.rectangle"
         case .vpn: return "lock.shield"
         case .security: return "waveform.path.ecg"
         case .schedules: return "clock"
         }
     }
 
-    static let networkTools: [MainTab] = [.network, .firewall, .vpn]
+    static let networkTools: [MainTab] = [.network, .firewall, .rules, .vpn]
 }
 
 /// Owned by the window delegate so notification routes survive window creation

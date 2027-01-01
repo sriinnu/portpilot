@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// Pure AppKit entry point — no SwiftUI App/Scene, so zero Dock icon
+// AppKit owns the window lifecycle and applies the saved Dock preference at launch.
 @main
 enum PortPilotLauncher {
     static func main() {
@@ -41,18 +41,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        // Ensure no Dock icon
-        NSApp.setActivationPolicy(.accessory)
-
         // Apply settings
         AppSettings.shared.applyAllOnLaunch()
         sharedViewModel.forceKill = AppSettings.shared.defaultForceKill
 
-        // Create menu bar
-        menuBarController = MenuBarController(
-            portViewModel: sharedViewModel,
-            notificationManager: NotificationManager.shared
-        )
+        if AppSettings.shared.showMenuBarIcon {
+            menuBarController = MenuBarController(
+                portViewModel: sharedViewModel,
+                notificationManager: NotificationManager.shared
+            )
+        }
 
         // Listen for requests
         NotificationCenter.default.addObserver(

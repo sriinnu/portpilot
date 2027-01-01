@@ -7,16 +7,21 @@ struct NetworkPanel: View {
     @State private var newRoute = false
     @State private var showingSites = false
     @State private var search = ConnectionSearch()
+    @State private var selectedConnection: EstablishedConnection.ID?
+    @State private var countrySnapshot: CountrySnapshot?
+    @StateObject private var countries: CountryStore
     let onSelect: (UUID?) -> Void
     let openFirewall: (() -> Void)?
 
     init(viewModel: PortViewModel, listener: UUID? = nil, filter: ConnectionSearch = ConnectionSearch(),
+         countries: CountryStore? = nil,
          onSelect: @escaping (UUID?) -> Void = { _ in }, openFirewall: (() -> Void)? = nil) {
         self.viewModel = viewModel
         self.openFirewall = openFirewall
         self.onSelect = onSelect
         _selected = State(initialValue: listener)
         _search = State(initialValue: filter)
+        _countries = StateObject(wrappedValue: countries ?? CountryStore())
     }
 
     private var sessions: [ProxySession] { viewModel.proxySessions }
@@ -30,7 +35,7 @@ struct NetworkPanel: View {
                 ActivityButton(store: viewModel.activityRuns)
                 if let openFirewall {
                     if active?.agentRoute != nil {
-                        Button(action: openFirewall) { Label("Route rules", systemImage: MainTab.firewall.symbol) }
+                        Button(action: openFirewall) { Label("Route rules", systemImage: MainTab.rules.symbol) }
                     }
                 } else {
                     Button { showingSites = true } label: { Label("Firewall", systemImage: MainTab.firewall.symbol) }
@@ -70,6 +75,14 @@ struct NetworkPanel: View {
         }
         .themedSheet(isPresented: $showingSites) {
             SiteFirewallPanel(viewModel: viewModel, selected: selected) { selected = $0 }
+        }
+        .themedSheet(item: $countrySnapshot) { snapshot in
+            CountryExplorer(snapshot: snapshot, macLocation: countries.macLocation) { connection in
+                if search.results(in: [connection]).isEmpty {
+                    search = ConnectionSearch()
+                }
+                selectedConnection = connection.id
+            }
         }
         .themedSheet(isPresented: $newRoute) {
             NewAgentRoute { session in
@@ -134,7 +147,9 @@ struct NetworkPanel: View {
         ConnectionSnapshotView(snapshot: viewModel.allConnections,
                                lastRefresh: viewModel.lastSuccessfulAllConnectionsRefresh,
                                loading: viewModel.isLoadingAllConnections,
-                               failure: viewModel.allConnectionsError, search: $search) {
+                               failure: viewModel.allConnectionsError, search: $search,
+                               selectedID: $selectedConnection, countryIndex: countries.index,
+                               openMap: openCountryMap) {
             viewModel.refreshAllConnections()
         } inspect: { connection in
             if let proxy = viewModel.proxySessions.first(where: { connection.localAddress == "127.0.0.1:\($0.listenPort)" &&
@@ -142,11 +157,21 @@ struct NetworkPanel: View {
                 return { selected = proxy.id }
             }
             return nil
-        }.onAppear {
+        }.task { await countries.start() }.onAppear {
             if !viewModel.isLoadingAllConnections && viewModel.lastSuccessfulAllConnectionsRefresh == nil {
                 viewModel.refreshAllConnections()
             }
         }
+    }
+
+    private func openCountryMap(_ connection: EstablishedConnection?) {
+        let groups = EndpointCountries.groups(viewModel.allConnections, ports: viewModel.ports, using: countries.index)
+        let region = connection.flatMap { connection in
+            groups.first { $0.rows.contains(where: { $0.id == connection.id }) }?.id
+        }
+        countrySnapshot = CountrySnapshot(groups: groups, initial: region,
+                                          date: viewModel.lastSuccessfulAllConnectionsRefresh,
+                                          stale: viewModel.allConnectionsError != nil)
     }
 }
 
@@ -186,9 +211,11 @@ struct ConnectionSnapshotView: View {
     let loading: Bool
     let failure: String?
     @Binding var search: ConnectionSearch
+    @Binding var selectedID: EstablishedConnection.ID?
+    let countryIndex: EndpointCountries?
+    let openMap: (EstablishedConnection?) -> Void
     let refresh: () -> Void
     let inspect: (EstablishedConnection) -> (() -> Void)?
-    @State private var selectedID: EstablishedConnection.ID?
 
     var body: some View {
         let results = search.results(in: snapshot)
@@ -197,6 +224,7 @@ struct ConnectionSnapshotView: View {
                 Text("Mac connections").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if loading { ProgressView().controlSize(.small).accessibilityLabel("Refreshing connections") }
+                Button { openMap(nil) } label: { Label("Country map", systemImage: "globe") }
                 Button("Refresh", action: refresh).disabled(loading).keyboardShortcut("r", modifiers: .command)
             }
             Text("Select a TCP connection for details. Alert matches flag traffic for review.")
@@ -248,6 +276,12 @@ struct ConnectionSnapshotView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Local  \(connection.localAddress)    •    Remote  \(connection.remoteAddress)")
                         .font(.callout.monospaced()).textSelection(.enabled)
+                    if let hostname = connection.remoteHostname, !hostname.isEmpty {
+                        Text("Hostname  \(hostname)").font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    Text("Peer country  \(EndpointCountries.region(of: connection.remoteAddress, using: countryIndex).name)")
+                        .font(.callout)
+                    Button("Show on country map") { openMap(connection) }
                     Label("TLS unknown. A TCP socket alone cannot confirm encryption or show a certificate.",
                           systemImage: "lock.shield").font(.callout).foregroundStyle(.secondary)
                     if let open = inspect(connection) {

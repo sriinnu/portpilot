@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -15,8 +16,7 @@ private enum CountryPoints {
                 guard result[code] == nil, let split = pair.dropFirst().firstIndex(where: { "+-".contains($0) }),
                       let lat = Double(pair[..<split].prefix(3)), let lon = Double(pair[split...].prefix(4))
                 else { continue }
-                result[code] = CGPoint(x: min(685, max(15, 329 + lon * 1.94)),
-                                       y: min(215, max(12, 134 - lat * 1.31)))
+                result[code] = project(latitude: lat, longitude: lon)
             }
         }
         // Align large countries and clustered markers with the hand-drawn continents.
@@ -31,10 +31,107 @@ private enum CountryPoints {
         ] { result[code] = CGPoint(x: x, y: y) }
         return result
     }()
+
+    static func project(latitude: Double, longitude: Double) -> CGPoint {
+        CGPoint(x: min(685, max(15, 329 + longitude * 1.94)),
+                y: min(215, max(12, 134 - latitude * 1.31)))
+    }
+}
+
+@MainActor
+final class MacMapLocation: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
+    enum State: Equatable {
+        case hidden, authorizing, locating, visible(CGPoint), permissionPending, denied, unavailable
+
+        var inProgress: Bool { self == .authorizing || self == .locating }
+    }
+
+    @Published private(set) var state: State = .hidden
+    private var manager: CLLocationManager?
+    private var deadline: Task<Void, Never>?
+
+    func show() {
+        guard manager == nil else { return }
+        state = .authorizing
+        let manager = CLLocationManager()
+        manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+        self.manager = manager
+        manager.delegate = self
+        if manager.authorizationStatus == .notDetermined {
+            startDeadline(endingWith: .permissionPending)
+            manager.requestWhenInUseAuthorization()
+        } else {
+            advance(manager)
+        }
+    }
+
+    func hide() {
+        finish(.hidden)
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        advance(manager)
+    }
+
+    private func advance(_ manager: CLLocationManager) {
+        guard self.manager === manager else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            break
+        case .authorizedAlways, .authorizedWhenInUse:
+            guard state != .locating else { return }
+            state = .locating
+            startDeadline(endingWith: .unavailable)
+            manager.requestLocation()
+        case .denied, .restricted:
+            finish(.denied)
+        @unknown default:
+            finish(.unavailable)
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard self.manager === manager else { return }
+        let point = locations.last.flatMap { Self.mapPoint(for: $0, now: Date()) }
+        finish(point.map(State.visible) ?? .unavailable)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
+        guard self.manager === manager else { return }
+        finish((error as? CLError)?.code == .denied ? .denied : .unavailable)
+    }
+
+    static func mapPoint(for location: CLLocation, now: Date) -> CGPoint? {
+        let coordinate = location.coordinate
+        guard CLLocationCoordinate2DIsValid(coordinate), location.horizontalAccuracy >= 0,
+              abs(location.timestamp.timeIntervalSince(now)) <= 60 else { return nil }
+        let latitude = (coordinate.latitude * 4).rounded() / 4
+        let longitude = (coordinate.longitude * 4).rounded() / 4
+        return CountryPoints.project(latitude: latitude, longitude: longitude)
+    }
+
+    private func finish(_ state: State) {
+        deadline?.cancel()
+        deadline = nil
+        manager?.delegate = nil
+        manager?.stopUpdatingLocation()
+        manager = nil
+        self.state = state
+    }
+
+    private func startDeadline(endingWith outcome: State) {
+        deadline?.cancel()
+        deadline = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.finish(outcome)
+        }
+    }
 }
 
 @MainActor
 final class CountryStore: ObservableObject {
+    lazy var macLocation = MacMapLocation()
     @Published private(set) var index: EndpointCountries?
     @Published private(set) var loading = false
     @Published var error: String?
@@ -118,6 +215,51 @@ struct MapViewport: Equatable {
     }
 }
 
+struct MacCountryMap: View {
+    let groups: [EndpointCountries.Group]
+    let selected: EndpointCountries.Region?
+    @ObservedObject var location: MacMapLocation
+    let select: (EndpointCountries.Group) -> Void
+
+    private var point: CGPoint? {
+        if case let .visible(point) = location.state { return point }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                if point != nil || location.state.inProgress {
+                    Button(point == nil ? "Cancel" : "Hide This Mac") { location.hide() }
+                } else {
+                    Button { location.show() } label: {
+                        Label("Show This Mac", systemImage: "location")
+                    }
+                    .help("Ask macOS Location Services for a one-time approximate map pin.")
+                }
+                if let status {
+                    Text(status).foregroundStyle(.secondary)
+                }
+            }
+            .font(.caption)
+            .controlSize(.small)
+            CountryMap(groups: groups, selected: selected, macPoint: point, select: select)
+        }
+    }
+
+    private var status: String? {
+        switch location.state {
+        case .hidden: return nil
+        case .authorizing: return "Approve PortPilot’s location request in macOS."
+        case .locating: return "Finding this Mac’s approximate location…"
+        case .visible: return "Approximate location"
+        case .permissionPending: return "Approve the macOS prompt or check Location Services in System Settings, then retry."
+        case .denied: return "Allow PortPilot in System Settings → Privacy & Security → Location Services, then try again."
+        case .unavailable: return "macOS couldn’t determine this Mac’s location. Try again."
+        }
+    }
+}
+
 struct CountryMap: View {
     typealias Region = EndpointCountries.Region
     struct Pin: Identifiable {
@@ -128,14 +270,17 @@ struct CountryMap: View {
     private let selected: Region?
     private let select: (Pin) -> Void
     private let route: [Region?]?
+    private let macPoint: CGPoint?
 
-    init(groups: [EndpointCountries.Group], selected: Region?, select: @escaping (EndpointCountries.Group) -> Void) {
+    init(groups: [EndpointCountries.Group], selected: Region?, macPoint: CGPoint?,
+         select: @escaping (EndpointCountries.Group) -> Void) {
         self.groups = groups.map { Pin(id: $0.id, count: $0.rows.count) }
         self.selected = selected
         self.select = { pin in
             if let group = groups.first(where: { $0.id == pin.id }) { select(group) }
         }
         route = nil
+        self.macPoint = macPoint
     }
 
     init(pins: [Pin], route: [Region?], selected: Region?, onSelect: @escaping (Region) -> Void) {
@@ -143,6 +288,7 @@ struct CountryMap: View {
         self.route = route
         self.selected = selected
         select = { onSelect($0.id) }
+        macPoint = nil
     }
     @State private var view = MapViewport()
     @GestureState private var pinch: CGFloat = 1
@@ -165,7 +311,7 @@ struct CountryMap: View {
                                                    width: radius * 2, height: radius * 2))
                     }
                     context.fill(dots, with: .color(.primary.opacity(0.20)))
-                    if visible.zoom == 1 || route != nil { drawLinks(&context, canvas, visible) }
+                    drawLinks(&context, canvas, visible)
                 }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 4)
@@ -186,14 +332,6 @@ struct CountryMap: View {
                         Button("Pan down") { view = view.panned(.down, within: size) }
                     }
                 }
-                if route == nil && visible.zoom == 1 && !labels.isEmpty {
-                    Label("This Mac", systemImage: "laptopcomputer")
-                        .font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 4)
-                        .background(.regularMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.paletteAccent.opacity(0.55)))
-                        .position(origin(size)).allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
                 ForEach(groups.reversed()) { group in
                     if let code = group.id.code, let point = CountryPoints.positions[code] {
                         let spot = projected(point, visible, size)
@@ -201,6 +339,17 @@ struct CountryMap: View {
                             marker(group, code: code, labeled: labels.contains(code)).position(spot)
                                 .zIndex(group.id == hovered || group.id == selected ? 2 : 1)
                         }
+                    }
+                }
+                if let macPoint {
+                    let spot = projected(macPoint, visible, size)
+                    if CGRect(origin: .zero, size: size).contains(spot) {
+                        Label("This Mac", systemImage: "laptopcomputer")
+                            .font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 4)
+                            .background(.regularMaterial, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.paletteAccent))
+                            .position(spot).allowsHitTesting(false).zIndex(2.5)
+                            .accessibilityLabel("This Mac, approximate location")
                     }
                 }
                 HStack(spacing: 3) {
@@ -220,17 +369,13 @@ struct CountryMap: View {
                 .updating($pinch) { value, state, _ in state = value }
                 .onEnded { view = view.changed(factor: $0, within: size) })
             .onChange(of: size) { view = view.changed(within: $0) }
+            .onChange(of: macPoint) { if $0 != nil { view = MapViewport() } }
         }
     }
 
     private func projected(_ point: CGPoint, _ view: MapViewport, _ size: CGSize) -> CGPoint {
         CGPoint(x: ((point.x / 700 - 0.5) * view.zoom + 0.5) * size.width + view.offset.width,
                 y: ((point.y / 225 - 0.5) * view.zoom + 0.5) * size.height + view.offset.height)
-    }
-
-    // A fixed diagram origin in the margin. It conveys no geographic position.
-    private func origin(_ size: CGSize) -> CGPoint {
-        CGPoint(x: size.width * 0.43, y: size.height - 12)
     }
 
     private func color(_ id: EndpointCountries.Region) -> Color {
@@ -255,10 +400,11 @@ struct CountryMap: View {
             }
             return
         }
-        let start = origin(size)
+        guard let macPoint else { return }
+        let start = projected(macPoint, viewport, size)
         for group in groups.prefix(12) {
             guard let code = group.id.code, let point = CountryPoints.positions[code] else { continue }
-            let end = projected(point, MapViewport(), size)
+            let end = projected(point, viewport, size)
             var path = Path()
             path.move(to: start)
             let bend = CGPoint(x: (start.x + end.x) / 2, y: max(4, end.y - abs(start.x - end.x) * 0.28))

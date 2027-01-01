@@ -37,10 +37,11 @@ on an isolated Mac, follow the [loopback checks](docs/NETWORK_CONTROLS.md#operat
 
 ## Seven interfaces. One local utility.
 
-Choose an interface in **Settings → Appearance → Interface** or in the workspace
-or menu-bar picker. Each interface has its own layout, colors, recommended
-fonts and matching popover. Pick a [theme](#themes-and-json-skins-on-macos)
-to keep the same colors across layouts.
+Choose a layout in **Settings → Appearance → Workspace layout** or from the
+workspace layout picker. Each layout has its own default colors and menu-bar
+panel. You can apply its recommended fonts from **Fonts** or keep your current
+choices. Pick a [color skin](#themes-and-json-skins-on-macos) to keep the same
+colors across layouts.
 
 | Direction | Workspace |
 | --- | --- |
@@ -74,14 +75,16 @@ use sample data and never control the OS.
 
 ### Themes and JSON skins on macOS
 
-Open **Settings → Appearance → Themes** and select a thumbnail. Compare light and
+Open **Settings → Appearance → Color skin** and select a thumbnail. Compare light and
 dark colors side by side, then press Return to apply or Escape to cancel.
+[**Astra**](docs/skins/Astra.json) uses an indigo accent on cool light surfaces and a cyan accent on
+midnight-blue dark surfaces.
 A skin overrides the colors of the current interface and stays in use when
 you switch layouts. Applying a skin keeps your fonts, icon pack, layout and
 appearance preference. The colors cover the main and Settings windows, title bars,
 toolbars, sidebars, menu-bar panel, tables and app sheets. macOS draws native
 alerts, file pickers, menu items and standard control details.
-**Restore interface colors** brings back the layout’s original palette.
+**Use layout colors** brings back the layout’s original palette.
 
 <img src="docs/skins/Previews.png" alt="Light and dark previews of Padma, Monsoon, Sandalwood and Amethyst" width="510">
 
@@ -184,6 +187,8 @@ to bring the dashboard back.
 **Countries** uses a [bundled offline country database](docs/NETWORK_CONTROLS.md#map-remote-endpoints)
 from [DB-IP](https://db-ip.com). Select a marker or group for the remote IP and port, local socket,
 app and PID. Zoom with a pinch or **+** and **−**, then drag to pan.
+Choose **Show This Mac** to add an approximate pin using macOS Location Services.
+PortPilot keeps the pin in memory until you hide it or quit.
 Switch to **Ports** or choose a process to filter **Connections**.
 Country and direction are estimates. PortPilot never submits peer IPs
 to a location API.

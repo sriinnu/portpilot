@@ -34,6 +34,10 @@
 	<string></string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Show your approximate location on the Connections map when you choose Show This Mac.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Show your approximate location on the Connections map when you choose Show This Mac.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<true/>
 	<key>NSSupportsSuddenTermination</key>

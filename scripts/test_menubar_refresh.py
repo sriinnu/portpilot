@@ -8,6 +8,7 @@ The test opens a temporary native popover and loopback-only TCP listeners.
 from pathlib import Path
 import argparse
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -28,6 +29,7 @@ app_source = entry.read_text()
 delegate.write_text("import SwiftUI\nimport AppKit\n" + app_source[app_source.index("@MainActor\nclass AppDelegate"):] + '''
 extension AppDelegate {
     var regressionAutoRefreshInterval: TimeInterval? { autoRefreshTimer?.timeInterval }
+    var regressionHub: NSWindow? { mainWindow }
     func regressionObserveRefreshSettings() {
         NotificationCenter.default.addObserver(self, selector: #selector(handleAutoRefreshChanged),
                                               name: .autoRefreshChanged, object: nil)
@@ -61,11 +63,14 @@ for arguments, extra_rule in (
     (["--deny-discovery"], '(deny process-exec (literal "/usr/sbin/lsof"))'),
 ):
     with tempfile.TemporaryDirectory(prefix="portpilot-menubar-regression-") as isolated:
+        # A unique executable name also isolates the non-bundled UserDefaults domain.
+        fixture_binary = Path(isolated) / Path(isolated).name
+        shutil.copy2(binary, fixture_binary)
         env = dict(os.environ, HOME=isolated, CFFIXED_USER_HOME=isolated,
                    PORTPILOT_REGRESSION_HOME=isolated)
         # Child discovery commands inherit the restriction; fixtures only listen.
         profile = '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' + extra_rule
-        result = subprocess.run(["sandbox-exec", "-p", profile, str(binary), *arguments],
+        result = subprocess.run(["sandbox-exec", "-p", profile, str(fixture_binary), *arguments],
                                 env=env, cwd=isolated, timeout=240)
         if result.returncode:
             raise SystemExit(result.returncode)

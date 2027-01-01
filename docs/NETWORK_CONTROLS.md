@@ -46,8 +46,18 @@ enforcement.
 
 The **Countries** map works offline on first launch using the bundled
 December 2026 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite)
-data. No setup is required. **This Mac** is a diagram origin, independent
-of your geographic location.
+data. No setup is required for peer countries. **Show This Mac** asks macOS
+Location Services for a single fix and places an approximate pin on the map.
+PortPilot rounds the coordinates before plotting and keeps the pin in memory
+until you choose **Hide This Mac** or quit. macOS controls permission and how
+it determines the device location.
+
+Open **Connections → Mac connections → Country map** to browse the latest TCP
+snapshot by country. Select a country pin or group to see the process, PID,
+local and remote endpoints, and any hostname captured with the connection.
+Choose **Connections** on an endpoint to select its row in the latest list.
+From a selected row, **Show on country map** opens its group. Country estimates
+come from the observed peer IP. Peer lookups stay offline.
 
 To use a newer copy, select the import icon and choose an uncompressed CSV.
 Unzip the downloaded gzip file first. The importer accepts sorted IPv4 and
@@ -245,16 +255,21 @@ Stop each gateway separately if you started it outside PortPilot.
 
 ## Block a site
 
-To try the matcher offline in the filter build, select **My apps · macOS
-filter** in **Firewall** before connecting. Under **Test a block rule**, leave
+Open **Rules** next to **Firewall** to choose a site policy scope, see its
+rules and exceptions, or review its recorded decisions. **Process policies**
+opens the temporary controls for a running process. Use **Firewall** to
+set up or connect the macOS filter.
+
+To try the matcher offline in the filter build, select **Mac site policies**
+in **Rules** before connecting. Under **Test a block rule**, leave
 `example.test` as the rule and `www.example.test` as the destination.
 Toggle **Include subdomains**. The result changes from **Would allow** to
 **Would block**. This sends no request, enables no filter and saves no rule.
 
 1. Select an agent route in **Connections** and open **Route rules**, or select
-   the route by name and port under **Firewall → Apply to**. Quick Proxy
+   the route by name and port under **Rules → Apply to**. Quick Proxy
    forwards to a fixed target and cannot filter sites by hostname. For
-   **My apps · macOS filter**, check the filter status and connect to the
+   **Mac site policies**, check the filter status in Firewall and connect to the
    approved provider first.
 2. Enter a hostname without a scheme, port, path or wildcard. Use ASCII or
    Punycode. Matching ignores capitalization and a trailing DNS dot.

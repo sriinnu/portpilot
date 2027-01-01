@@ -1,5 +1,6 @@
 // Compiled with the production controller in one file by test_menubar_refresh.py.
 // Private probes stay out of the shipped app; discovery and UI are production code.
+import CoreLocation
 import Darwin
 
 extension MenuBarController {
@@ -140,6 +141,19 @@ private enum MenuBarRefreshRegression {
         try check(countries.rows(in: nil, search: "fixture-b").count == 1 &&
                   countries.rows(in: .local, search: "fixture-b").isEmpty,
                   "all groups searches every group and a selected group stays scoped")
+        let now = Date()
+        func fix(latitude: Double, longitude: Double, age: TimeInterval = 0, accuracy: Double = 200) -> CLLocation {
+            CLLocation(coordinate: .init(latitude: latitude, longitude: longitude), altitude: 0,
+                       horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: now.addingTimeInterval(-age))
+        }
+        let westPin = MacMapLocation.mapPoint(for: fix(latitude: 37.76, longitude: -122.42), now: now)
+        let eastPin = MacMapLocation.mapPoint(for: fix(latitude: 17.39, longitude: 78.49), now: now)
+        try check(westPin != nil && eastPin != nil && (westPin?.x ?? 0) < (eastPin?.x ?? 0),
+                  "the Mac pin uses the longitude from the device fix")
+        try check(westPin == MacMapLocation.mapPoint(for: fix(latitude: 37.77, longitude: -122.43), now: now) &&
+                  MacMapLocation.mapPoint(for: fix(latitude: 37.76, longitude: -122.42, age: 61), now: now) == nil &&
+                  MacMapLocation.mapPoint(for: fix(latitude: 37.76, longitude: -122.42, accuracy: -1), now: now) == nil,
+                  "the Mac pin rounds its coordinate and discards stale or invalid fixes")
         let emptyStates = [CountrySnapshot(groups: [], initial: nil, date: nil, stale: false),
                            CountrySnapshot(groups: [], initial: nil, date: nil, stale: true),
                            CountrySnapshot(groups: [], initial: nil, date: Date(), stale: false),
@@ -186,8 +200,10 @@ private enum MenuBarRefreshRegression {
         try check(nodes.allSatisfy {
             ConnectionSearch(field: .remote, query: String($0.id)).results(in: snapshot).count == $0.count
         }, "every map destination opens the corresponding connection filter")
-        try check(MainTab.networkTools == [.network, .firewall, .vpn],
-                  "network, firewall and VPN are reachable directly from the menu bar")
+        try check(MainTab.networkTools == [.network, .firewall, .rules, .vpn],
+                  "network, firewall, rules and VPN are reachable directly from the menu bar")
+        try check(MainTab.allCases.firstIndex(of: .rules) == MainTab.allCases.firstIndex(of: .firewall).map { $0 + 1 },
+                  "Rules follows Firewall in the workspace")
         try check(MainTab.networkTools.allSatisfy { tab in
             MainTab.allCases.contains(tab) && NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil) != nil
         }, "network shortcuts have visible icons and workspace destinations")
@@ -238,6 +254,25 @@ private enum MenuBarRefreshRegression {
         try check((Int(controller!.regressionTitle) ?? 0) >= 1, "published change renders after mutation")
 
         let settings = AppSettings.shared
+        let startingLayout = settings.visualTheme
+        let startingSkin = settings.colorSkin
+        let startingFont = settings.selectedFont
+        let startingMonoFont = settings.selectedMonoFont
+        settings.colorSkin = try InterfaceSkin.parse(InterfaceSkin.sandalwood.json())
+        settings.selectedFont = "Helvetica"
+        settings.selectedMonoFont = "Menlo"
+        for layout in VisualTheme.allCases {
+            settings.visualTheme = layout
+        }
+        try check(settings.selectedFont == "Helvetica" && settings.selectedMonoFont == "Menlo",
+                  "switching workspace layouts preserves custom fonts")
+        try check(settings.colorSkin == .sandalwood && ThemePalette.current.accent.dark ==
+                  ThemeColorPair.hex(InterfaceSkin.sandalwood.dark.accent).dark,
+                  "switching workspace layouts preserves the active JSON skin")
+        settings.visualTheme = startingLayout
+        settings.colorSkin = startingSkin
+        settings.selectedFont = startingFont
+        settings.selectedMonoFont = startingMonoFont
         settings.autoRefreshInterval = 2
         try check(controller!.regressionInterval == 2, "interval changes while closed")
         settings.autoRefreshInterval = 0
@@ -359,6 +394,24 @@ private enum MenuBarRefreshRegression {
         try check(released == nil, "controller releases without timer/subscription cycle")
         pump(1.3)
         try check(newScans == 0, "controller teardown stops background discovery")
+
+        try check(settings.showDockIcon && settings.showMenuBarIcon, "both reopen controls are enabled by default")
+        settings.applyDockIconPolicy()
+        try wait("Dock icon stays available with the menu bar icon") { app.activationPolicy() == .regular }
+        app.delegate = delegate
+        delegate.openMainWindow(destination: .overview)
+        guard let hub = delegate.regressionHub else { throw Failure("Hub window was not created") }
+        try check(hub.isVisible, "Hub opens")
+        hub.performClose(nil)
+        try check(!hub.isVisible && !delegate.applicationShouldTerminateAfterLastWindowClosed(app),
+                  "closing the last Hub window keeps PortPilot running")
+        try check(app.activationPolicy() == .regular, "Dock remains available after Hub closes")
+        _ = delegate.applicationShouldHandleReopen(app, hasVisibleWindows: false)
+        try check(delegate.regressionHub === hub && hub.isVisible, "Dock reopen restores the Hub")
+        hub.performClose(nil)
+        settings.showDockIcon = false
+        try wait("Dock preference still supports menu bar only") { app.activationPolicy() == .accessory }
+        app.delegate = nil
         print("PASS \(passed) native regression checks; no real services modified")
     }
 }

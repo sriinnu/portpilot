@@ -24,12 +24,14 @@ struct CountrySnapshot: Identifiable {
 struct CountryExplorer: View {
     @Environment(\.dismiss) private var dismiss
     let snapshot: CountrySnapshot
-    let inspect: (String) -> Void
+    let macLocation: MacMapLocation
+    let inspect: (EstablishedConnection) -> Void
     @State private var region: EndpointCountries.Region?
     @State private var search = ""
 
-    init(snapshot: CountrySnapshot, inspect: @escaping (String) -> Void) {
+    init(snapshot: CountrySnapshot, macLocation: MacMapLocation, inspect: @escaping (EstablishedConnection) -> Void) {
         self.snapshot = snapshot
+        self.macLocation = macLocation
         self.inspect = inspect
         _region = State(initialValue: snapshot.initial)
     }
@@ -57,7 +59,7 @@ struct CountryExplorer: View {
             Text("Estimated countries for established TCP peers. Known local listening ports are listed separately. Direction and server location can be uncertain, especially with proxies and VPNs.")
                 .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
             HStack(spacing: 16) {
-                CountryMap(groups: snapshot.groups, selected: region) { select($0) }
+                MacCountryMap(groups: snapshot.groups, selected: region, location: macLocation) { select($0) }
                 Divider()
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 3) {
@@ -100,13 +102,16 @@ struct CountryExplorer: View {
                                 }.frame(width: 138, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Remote  \(row.remoteAddress)").font(.system(.body, design: .monospaced))
+                                    if let hostname = row.remoteHostname, !hostname.isEmpty {
+                                        Text("Hostname  \(hostname)").font(.system(.caption, design: .monospaced))
+                                    }
                                     Text("Local   \(row.localAddress)").font(.system(.caption, design: .monospaced))
                                         .foregroundStyle(.secondary)
                                 }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 Spacer()
                                 Button("Connections") {
                                     dismiss()
-                                    inspect(row.remoteAddress)
+                                    inspect(row)
                                 }.help("Find this remote endpoint in the latest connection list")
                             }.padding(.vertical, 7)
                             Divider()
@@ -132,7 +137,7 @@ struct CountrySummary: View {
 
     var body: some View {
         let groups = self.groups
-        CountryMap(groups: groups, selected: nil) { select($0.id) }
+        MacCountryMap(groups: groups, selected: nil, location: store.macLocation) { select($0.id) }
             .overlay(alignment: .bottomLeading) {
                 if let hint = hint(groups) {
                     Text(hint).font(.caption).padding(5)

@@ -53,7 +53,15 @@ public struct InterfaceSkin: Equatable, Sendable {
                      accent: 0xF8ADDF, onAccent: 0x321331)
     )
 
-    public static let examples: [Self] = [.padma, .monsoon, .sandalwood, .amethyst]
+    public static let astra = InterfaceSkin(
+        name: "Astra",
+        light: Colors(window: 0xEAF1FF, surface: 0xF8FAFF, chrome: 0xDDE6FA,
+                      accent: 0x263FA5, onAccent: 0xFFFFFF),
+        dark: Colors(window: 0x070D1E, surface: 0x101A35, chrome: 0x171C3F,
+                     accent: 0x80E7FF, onAccent: 0x081526)
+    )
+
+    public static let examples: [Self] = [.astra, .padma, .monsoon, .sandalwood, .amethyst]
 
     private struct Invalid: LocalizedError {
         let errorDescription: String?

@@ -32,7 +32,6 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 typealias VisualTheme = InterfaceDirection
 
 extension InterfaceDirection {
-    var palette: ThemePalette { ThemePalette.direction(self) }
     var recommendedFont: String {
         switch self {
         case .relay, .shell: return "Menlo"
@@ -44,16 +43,15 @@ extension InterfaceDirection {
     var recommendedMonoFont: String { "System Monospaced" }
     var subtitle: String {
         switch self {
-        case .instrument: return "Quiet. Precise. Familiar."
-        case .relay: return "The operational console."
-        case .fieldwork: return "A workspace, not a list of numbers."
-        case .focus: return "Understand one thing completely."
-        case .shell: return "Your workspace. At the prompt."
-        case .play: return "Serious tools can have a little soul."
-        case .orbit: return "Everything has a place."
+        case .instrument: return "Full sidebar"
+        case .relay: return "Compact console"
+        case .fieldwork: return "Grouped listeners"
+        case .focus: return "Split inspector"
+        case .shell: return "Command prompt"
+        case .play: return "Rounded cards"
+        case .orbit: return "Compact navigation rail"
         }
     }
-    var previewSurface: Color { palette.window!.color }
     var radius: CGFloat { self == .relay || self == .shell ? 4 : self == .play ? 16 : 10 }
 }
 
@@ -255,8 +253,6 @@ class AppSettings: ObservableObject {
     @Published var visualTheme: VisualTheme {
         didSet {
             defaults.set(visualTheme.rawValue, forKey: Keys.visualTheme)
-            selectedFont = visualTheme.recommendedFont
-            selectedMonoFont = visualTheme.recommendedMonoFont
             applyAppearance()
         }
     }
@@ -311,7 +307,7 @@ class AppSettings: ObservableObject {
     }
 
     private init() {
-        self.showDockIcon = defaults.object(forKey: Keys.showDockIcon) as? Bool ?? false
+        self.showDockIcon = defaults.object(forKey: Keys.showDockIcon) as? Bool ?? true
         self.showMenuBarIcon = defaults.object(forKey: Keys.showMenuBarIcon) as? Bool ?? true
         // OS truth wins, including a visible pending-approval state.
         let initialLoginStatus = SystemLoginItemService().status
@@ -367,12 +363,7 @@ class AppSettings: ObservableObject {
 
     func applyDockIconPolicy() {
         DispatchQueue.main.async {
-            // I only surface the Dock icon when the menu bar icon is hidden.
-            if self.showDockIcon && !self.showMenuBarIcon {
-                NSApp.setActivationPolicy(.regular)
-            } else {
-                NSApp.setActivationPolicy(.accessory)
-            }
+            NSApp.setActivationPolicy(self.showDockIcon ? .regular : .accessory)
         }
     }
 
