@@ -6,6 +6,21 @@ All notable changes to PortPilot will be documented in this file.
 
 - npm: a published release now stages `@sriinnu/portpilot` from CI (`npm-publish.yml`, trusted publishing, provenance, no token); the maintainer approves it with 2FA. CI still never publishes.
 
+## [3.6.1] - 2027-01-02
+
+### Added
+
+- Overview shows observed connections on an offline country map. Select a country to inspect its endpoints and ports. Allow Location Services to show an approximate This Mac pin.
+- Firewall and Rules provide temporary process and site controls through the bundled macOS system extension. macOS approval is required before enforcement starts.
+- The VPN pane reports supported Mac VPN profiles. Terminal routes direct proxy-aware clients through an existing local HTTP CONNECT or SOCKS5 proxy.
+- Website Inspector checks links locally and offers an optional remote preview through a separately configured Cloudflare service.
+- Astra and the other workspace skins apply across the Hub and Settings, with JSON skin import and keyboard navigation.
+
+### Changed
+
+- Firewall, Rules, and New route use native macOS text fields. Sidebar rows stay on one line, and VPN shows when the displayed status was last refreshed.
+- The combined macOS app uses the bundle identifier `com.sriinnu.portpilot.network`. macOS may ask for permissions again when you upgrade from 3.6.0.
+
 ## [3.6.0] - 2026-11-04
 
 ### Added
