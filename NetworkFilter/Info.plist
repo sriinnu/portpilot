@@ -11,9 +11,9 @@
     <key>CFBundlePackageType</key>
     <string>SYSX</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>3.6.1</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>3.6.1</string>
     <key>NSSystemExtensionUsageDescription</key>
     <string>Apply temporary rules to new outbound connections from selected processes.</string>
     <key>NetworkExtension</key>
